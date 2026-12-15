@@ -298,6 +298,9 @@ function checkLU(m) {
   for (let i = out.length - 1; i >= 0; i--) if (!out[i]) out.splice(i, 1);
   const dup = new Set();
   [1,2].forEach(r => Object.keys(per[r]).forEach(i => { if (per[r][i] > 1) { dup.add(+i); out.push(['bad', `${pl(+i).name} står to gange i runde ${r}`]); } }));
+  const pairsOf = r => [1,2,3].map(d => [LU.slots[`${r}-${d}-1`], LU.slots[`${r}-${d}-2`]]).filter(p => p[0] && p[1]).map(p => Math.min(...p) + ':' + Math.max(...p));
+  const r1 = new Set(pairsOf(1));
+  pairsOf(2).filter(k => r1.has(k)).forEach(k => { const [x, y] = k.split(':').map(Number); out.push(['bad', `${pl(x).name} og ${pl(y).name} er makkere i begge runder`]); });
   const notYes = ids.filter(i => statusOf(m.id, i) !== 'ja');
   if (notYes.length) out.push(['warn', 'Har ikke meldt "kan spille": ' + notYes.map(i => pl(i).name).join(', ')]);
   return {out, valid: !out.some(o => o[0] === 'bad'), cnt, dup};
@@ -329,25 +332,31 @@ function suggestLineup(m) {
   const six = pool.slice(0, 6), out = pool.slice(6);
   const R = six.map(p => S.rating(p.id)), top = Math.max(...R, 1);
   const pv = ([i, j]) => (R[i] + R[j]) / top + 1.5 * S.chem(six[i].id, six[j].id);
-  // Vælg den makkerdeling der giver mest kemi; ved lige stand de stærkeste par øverst.
+  // To makkerdelinger uden et eneste fælles par. Mest kemi vinder; ved lige stand
+  // balancerede par og de stærkeste par øverst.
+  const ordered = pg => pg.slice().sort((a, b) => pv(b) - pv(a));
+  const score = pg => { const o = ordered(pg), vals = o.map(pv);
+    return o.reduce((s, p) => s + 1.5 * S.chem(six[p[0]].id, six[p[1]].id), 0) - 0.05 * (Math.max(...vals) - Math.min(...vals)) + o.reduce((s, p, d) => s + pv(p) * (3 - d) * 0.001, 0); };
+  const pk = p => Math.min(...p) + ':' + Math.max(...p);
   let best = null;
-  PAIRINGS.forEach(pg => { const ord = pg.slice().sort((a, b) => pv(b) - pv(a));
-    const score = ord.reduce((s, p) => s + 1.5 * S.chem(six[p[0]].id, six[p[1]].id), 0) + ord.reduce((s, p, d) => s + pv(p) * (3 - d) * 0.01, 0);
-    if (!best || score > best.score) best = {score, ord}; });
-  const pairs = best.ord.map(([i, j]) => R[i] >= R[j] ? [six[i], six[j]] : [six[j], six[i]]);
-  return {S, six, out, pairs, maybeUsed: six.filter(p => statusOf(m.id, p.id) === 'maaske')};
+  PAIRINGS.forEach(a => { const ka = new Set(a.map(pk)), sa = score(a);
+    PAIRINGS.forEach(b => { if (b.some(p => ka.has(pk(p)))) return; const sc = sa + score(b);
+      if (!best || sc > best.sc + 1e-9) best = {sc, a, b}; }); });
+  const toPairs = pg => ordered(pg).map(([i, j]) => R[i] >= R[j] ? [six[i], six[j]] : [six[j], six[i]]);
+  const rounds = [toPairs(best.a), toPairs(best.b)];
+  return {S, six, out, rounds, pairs: rounds[0], maybeUsed: six.filter(p => statusOf(m.id, p.id) === 'maaske')};
 }
 function vSuggest(m) {
   const sg = suggestLineup(m), S = sg.S, f1 = x => x.toLocaleString('da-DK', {maximumFractionDigits: 1, minimumFractionDigits: 1});
   const why = p => { const a = S.agg[p.id]; return a ? `${f1(a.pts / a.n)} p i snit · ${a.n} ${a.n === 1 ? 'træning' : 'træninger'}` : 'Ingen træningsresultater endnu'; };
   const head = `<div class="section-head"><h2 class="h2">Forslag til hold</h2><span class="eyebrow">Kun synligt for admin</span></div>`;
   if (sg.short) return `<section class="section suggest">${head}<p class="mute">Der mangler ${sg.short} ${sg.short === 1 ? 'spiller' : 'spillere'}, der har meldt "kan spille" eller "måske", før jeg kan lave et forslag.</p></section>`;
-  const prs = sg.pairs.map((pr, d) => { const rec = S.pairRec(pr[0].id, pr[1].id);
+  const prs = r => sg.rounds[r].map((pr, d) => { const rec = S.pairRec(pr[0].id, pr[1].id);
     return `<li><span class="no">${d + 1}.</span><div class="grow"><b>${esc(pr[0].name)} &amp; ${esc(pr[1].name)}</b><span>${rec ? `Sammen til træning: ${rec.w} vundet, ${rec.d} uafgjort, ${rec.g - rec.w - rec.d} tabt` : 'Har ikke spillet sammen til træning'}</span></div></li>`; }).join('');
   return `<section class="section suggest">${head}
-    <p class="mute small" style="max-width:60ch">Bygget på ranglisten fra ${S.n} ${S.n === 1 ? 'træning' : 'træninger'} og hvem der har tilmeldt sig. De 6 stærkeste tilmeldte er valgt, og makkerne er sat efter, hvem der har vundet mest sammen. Bedste par spiller 1. double. Samme par spiller begge runder.</p>
+    <p class="mute small" style="max-width:60ch">Bygget på ranglisten fra ${S.n} ${S.n === 1 ? 'træning' : 'træninger'} og hvem der har tilmeldt sig. De 6 stærkeste tilmeldte er valgt, og makkerne er sat efter, hvem der har vundet mest sammen. Bedste par spiller 1. double. Ingen spiller med samme makker i begge runder.</p>
     <div class="suggest-grid">
-      <div><div class="eyebrow" style="margin-bottom:8px">Makkerpar</div><ol class="list sg-pairs">${prs}</ol></div>
+      <div>${[0,1].map(r => `<div class="eyebrow" style="margin:${r ? 24 : 0}px 0 8px">Runde ${r + 1}</div><ol class="list sg-pairs">${prs(r)}</ol>`).join('')}</div>
       <div><div class="eyebrow" style="margin-bottom:8px">Tilmeldte efter træningsform</div><ol class="list sg-rank">${sg.six.concat(sg.out).map((p, i) => `<li class="${i >= 6 ? 'off' : ''}"><span class="no">${i + 1}</span><div class="grow" style="display:flex;align-items:center;gap:12px">${mono(p)}<div><b>${esc(p.name)}${statusOf(m.id, p.id) === 'maaske' ? ' <em class="mute">(måske)</em>' : ''}</b><span>${why(p)}</span></div></div>${i >= 6 ? '<span class="small mute">Reserve</span>' : ''}</li>`).join('')}</ol></div>
     </div>
     <div class="actions" style="margin-top:24px"><button class="btn btn-primary btn-lg" data-act="lu-suggest">Brug forslaget <span class="arrow">↓</span></button><span class="small mute" style="align-self:center">Du kan rette bagefter, før du gemmer.</span></div>
@@ -488,7 +497,7 @@ async function handle(el, e) {
   }
   else if (a === 'lu-suggest') {
     const m = D.matches.find(x => x.id === LU.mid), sg = m && suggestLineup(m); if (!sg || !sg.pairs) return;
-    LU.slots = {}; [1,2].forEach(r => sg.pairs.forEach((pr, i) => { LU.slots[`${r}-${i+1}-1`] = pr[0].id; LU.slots[`${r}-${i+1}-2`] = pr[1].id; }));
+    LU.slots = {}; [1,2].forEach(r => sg.rounds[r-1].forEach((pr, i) => { LU.slots[`${r}-${i+1}-1`] = pr[0].id; LU.slots[`${r}-${i+1}-2`] = pr[1].id; }));
     render(true); toast('Forslaget er sat ind. Husk at gemme.'); const b = document.getElementById('lu-board'); if (b) b.scrollIntoView({behavior:'smooth', block:'start'});
   }
   else if (a === 'lu-clear') { LU.slots = {}; render(true); }
