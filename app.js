@@ -6,6 +6,8 @@ const TK = 'dbm-padel-token';
 const $ = s => document.querySelector(s);
 
 /* ---------------- state ---------------- */
+// Delelink: ?logud rydder et evt. gemt login på enheden, så man altid starter på "Hvem er du?".
+if (/[?&]logud\b/.test(location.search)) { localStorage.removeItem(TK); history.replaceState(null, '', location.pathname + '#/login'); }
 let token = localStorage.getItem(TK);
 let D = null;          // server data
 let names = null;      // login names
