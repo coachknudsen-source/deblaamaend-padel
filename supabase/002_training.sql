@@ -12,3 +12,4 @@
 --   new RPCs padel_tournament_create(p_token,p_day,p_state,p_sport), padel_add_guest(p_token,p_name,p_sport),
 --   padel_player_sports(p_token,p_player_id,p_sports). padel_data filters by me.sports:
 --   matches only for padel; training days by weekday (monday = badminton); tournaments by sport.
+-- padel_match_address (15 dec 2026): padel_matches.address; padel_save_match + padel_data include address.

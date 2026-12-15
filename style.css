@@ -721,3 +721,33 @@ main{min-height:70vh;padding-bottom:var(--s9)}
   .nav a{font-size:12px;padding:10px 5px;min-width:0;white-space:nowrap;flex:1 1 auto}
 }
 .courts.one{grid-template-columns:1fr;display:inline-grid}
+
+/* Kampformular + Vis vej */
+.mf{margin-top:clamp(40px,6vw,72px);max-width:760px}
+.mf-big{width:100%;border:0;border-bottom:1px solid var(--line-2);background:none;font:600 clamp(26px,4vw,36px)/1.2 var(--sans);letter-spacing:-.025em;color:var(--ink);padding:10px 0 12px;margin-top:10px;outline:none;transition:border-color .2s}
+.mf-big:focus{border-color:var(--blue)}
+.mf-big::placeholder,.mf-in::placeholder,.mf-area::placeholder{color:var(--faint);font-weight:400}
+.mf-ctl{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:1;min-width:0}
+.mf-ctl .hint{text-align:right}
+.mf-in{width:100%;max-width:340px;border:0;background:none;text-align:right;font:500 17px var(--sans);color:var(--ink);height:40px;outline:none;border-radius:8px;padding:0 4px}
+.mf-in:focus{background:var(--surface);box-shadow:0 0 0 1.5px var(--blue)}
+.mf-in[type=date],.mf-in[type=time]{max-width:200px;-webkit-appearance:none;appearance:none}
+.mf-area{width:100%;min-height:110px;margin-top:14px;border:0;border-radius:14px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);padding:16px;font:400 16px/1.5 var(--sans);color:var(--ink);resize:vertical;outline:none}
+.mf-area:focus{box-shadow:inset 0 0 0 1.5px var(--blue)}
+.mf-maps{margin-top:14px;min-height:20px}
+.mf-maps .link,.nav-row .link{display:inline-flex;align-items:center;gap:6px;color:var(--blue)}
+.mf-actions{display:flex;align-items:center;gap:24px;flex-wrap:wrap;margin-top:8px;padding-top:24px;border-top:1px solid var(--ink)}
+.mf-actions .danger-link{appearance:none;border:0;background:none;cursor:pointer;color:var(--no);font:500 14px var(--sans)}
+.nav-row{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:var(--s5)}
+.nav-btn{gap:10px}
+.fact .small{display:block;margin-top:4px}
+@media (max-width:560px){
+  .mf-row{flex-direction:column;align-items:stretch!important}
+  .mf-ctl{align-items:stretch}
+  .mf-ctl .hint{text-align:left}
+  .mf-in{max-width:none;text-align:left;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);padding:0 14px;height:48px}
+  .mf-in[type=date],.mf-in[type=time]{max-width:none}
+  .mf-actions .btn{width:100%}
+  .nav-row .nav-btn{width:100%;height:52px}
+}
+.mf .hint{font-size:13px;line-height:1.4;color:var(--mute)}

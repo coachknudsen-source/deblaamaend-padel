@@ -168,7 +168,7 @@ function vKampe() {
           <div class="eyebrow">Næste kamp · <span class="count">${relDay(next.date)}</span></div>
           <h2>${esc(next.opponent)}</h2>
           <p>${longDate(next.date)}${next.time ? ' kl. ' + esc(next.time) : ''}${next.location ? ' · ' + esc(next.location) : ''}</p>
-          <div class="row-end">${rsvp(next)}<a class="more" href="#/kamp/${next.id}">Se kampen →</a></div>
+          <div class="row-end">${rsvp(next)}${placeQ(next) ? `<a class="more" href="${esc(mapsUrl(placeQ(next)))}" target="_blank" rel="noopener">Vis vej</a>` : ''}<a class="more" href="#/kamp/${next.id}">Se kampen →</a></div>
         </div>` : `<p class="lead">${isAdmin() ? 'Der er ingen kommende kampe. Opret sæsonens første kamp, så kan spillerne melde sig til.' : 'Der er ingen kommende kampe endnu. De dukker op her, så snart de er oprettet.'}</p>`}
       </div>
     </section>
@@ -206,10 +206,11 @@ function vKamp(id) {
     <div class="match-facts">
       <div class="fact"><span class="eyebrow">Dato</span><b>${longDate(m.date)}</b></div>
       ${m.time ? `<div class="fact"><span class="eyebrow">Tid</span><b class="num">${esc(m.time)}</b></div>` : ''}
-      ${m.location ? `<div class="fact"><span class="eyebrow">Sted</span><b>${esc(m.location)}</b></div>` : ''}
+      ${m.location || m.address ? `<div class="fact"><span class="eyebrow">Sted</span><b>${esc(m.location || m.address)}</b>${m.location && m.address ? `<span class="small mute">${esc(m.address)}</span>` : ''}</div>` : ''}
       ${m.result ? `<div class="fact"><span class="eyebrow">Resultat</span><b class="num">${esc(m.result)}</b></div>` : ''}
       ${past ? '' : `<div class="fact" style="margin-left:auto"><span class="eyebrow">Din tilmelding</span>${rsvp(m,'rsvp-lg')}</div>`}
     </div>
+    ${placeQ(m) && !past ? `<div class="nav-row">${navBtn(m)}${isApple() ? `<a class="link small" href="${esc(mapsUrl(placeQ(m), true))}" target="_blank" rel="noopener">Åbn i Google Maps i stedet</a>` : ''}</div>` : ''}
     ${m.note ? `<p class="note">“${esc(m.note)}”</p>` : ''}
 
     <section class="section">
@@ -263,26 +264,45 @@ function vOversigt() {
   </div>`;
 }
 
+/* Vis vej: Apple Kort på iPhone/iPad/Mac, ellers Google Maps. */
+const isApple = () => /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+const mapsUrl = (q, g) => (!g && isApple()) ? `https://maps.apple.com/?daddr=${encodeURIComponent(q)}&dirflg=d` : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}`;
+const pin = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.6" fill="currentColor"/></svg>';
+const placeQ = m => [m.location, m.address].filter(Boolean).join(', ');
+function navBtn(m, cls) {
+  const q = placeQ(m); if (!q) return '';
+  return `<a class="btn ${cls || 'btn-blue'} nav-btn" href="${esc(mapsUrl(q))}" target="_blank" rel="noopener">${pin}Vis vej</a>`;
+}
+
 function vMatchForm(id) {
   const m = id ? D.matches.find(x => x.id === id) : {home: true};
   if (!m) return notFound();
-  return `<div class="wrap view">
-    <a class="back" href="${id ? '#/kamp/' + id : '#/admin'}">← Tilbage</a>
-    <section class="hero" style="grid-template-columns:1fr"><div><div class="eyebrow">Admin</div><h1 class="h1" style="margin-top:14px">${id ? 'Redigér kamp' : 'Ny kamp'}</h1></div></section>
-    <form id="matchf" class="form section" style="margin-top:40px">
-      <div class="field"><label for="f-opp">Modstander</label><input class="input" id="f-opp" name="opponent" required maxlength="60" value="${esc(m.opponent||'')}" placeholder="Fx Padel Club Nord 2"></div>
-      <div class="fields-2">
-        <div class="field"><label for="f-date">Dato</label><input class="input" type="date" id="f-date" name="date" required value="${esc(m.date||'')}"></div>
-        <div class="field"><label for="f-time">Tidspunkt</label><input class="input" type="time" id="f-time" name="time" value="${esc(m.time||'')}"></div>
-      </div>
-      <div class="fields-2">
-        <div class="field"><label for="f-loc">Sted</label><input class="input" id="f-loc" name="location" maxlength="80" value="${esc(m.location||'')}" placeholder="Fx Padelhuset, bane 3-5"></div>
-        <div class="field"><span style="font-size:13px;font-weight:600;color:var(--ink-2)">Hjemme eller ude</span>
-          <div class="toggle" role="radiogroup"><input type="radio" id="h1" name="home" value="true" ${m.home?'checked':''}><label for="h1">Hjemme</label><input type="radio" id="h0" name="home" value="false" ${!m.home?'checked':''}><label for="h0">Ude</label></div></div>
-      </div>
-      <div class="field"><label for="f-note">Besked til holdet</label><textarea class="textarea" id="f-note" name="note" maxlength="300" placeholder="Valgfri. Fx mødetid eller parkering.">${esc(m.note||'')}</textarea></div>
-      ${id ? `<div class="field" style="max-width:200px"><label for="f-res">Resultat</label><input class="input num" id="f-res" name="result" maxlength="20" value="${esc(m.result||'')}" placeholder="Fx 4–2"><span class="hint">Udfyldes efter kampen.</span></div>` : ''}
-      <div class="actions" style="margin-top:8px"><button class="btn btn-primary btn-lg">${id ? 'Gem ændringer' : 'Opret kamp'}</button>${id ? `<button type="button" class="btn btn-ghost btn-danger" data-act="delmatch" data-m="${id}">Slet kamp</button>` : ''}</div>
+  const row = (lab, html, hint) => `<div class="ts-row mf-row"><span class="ts-lab">${lab}</span><div class="mf-ctl">${html}${hint ? `<span class="hint">${hint}</span>` : ''}</div></div>`;
+  return `<div class="wrap view mform">
+    <a class="back" href="${id ? '#/kamp/' + id : '#/kampe'}">← Tilbage</a>
+    <header class="ts-hero"><div class="eyebrow">Admin · ${id ? 'Redigér kamp' : 'Ny kamp'}</div><h1 class="display" style="margin-top:18px">${id ? esc(m.opponent) : 'Ny<br><span class="serif">kamp.</span>'}</h1></header>
+    <form id="matchf" class="mf" autocomplete="off">
+      <section class="ts-step"><span class="ts-num">01</span><div class="ts-body"><h2 class="h2">Modstander</h2>
+        <input class="mf-big" id="f-opp" name="opponent" required maxlength="60" value="${esc(m.opponent||'')}" placeholder="Fx Padel Club Nord 2" aria-label="Modstander">
+        <div class="ts-rows">${row('Hjemme eller ude', `<div class="seg" role="radiogroup"><input type="radio" id="h1" name="home" value="true" ${m.home?'checked':''}><label for="h1">Hjemme</label><input type="radio" id="h0" name="home" value="false" ${!m.home?'checked':''}><label for="h0">Ude</label></div>`)}</div>
+      </div></section>
+      <section class="ts-step"><span class="ts-num">02</span><div class="ts-body"><h2 class="h2">Tidspunkt</h2>
+        <div class="ts-rows">
+          ${row('Dato', `<input class="mf-in" type="date" id="f-date" name="date" required value="${esc(m.date||'')}" aria-label="Dato">`)}
+          ${row('Klokken', `<input class="mf-in num" type="time" id="f-time" name="time" value="${esc(m.time||'')}" aria-label="Klokken">`)}
+        </div></div></section>
+      <section class="ts-step"><span class="ts-num">03</span><div class="ts-body"><h2 class="h2">Lokation</h2>
+        <div class="ts-rows">
+          ${row('Sted', `<input class="mf-in" id="f-loc" name="location" maxlength="80" value="${esc(m.location||'')}" placeholder="Fx Padelhuset Odense">`)}
+          ${row('Adresse', `<input class="mf-in" id="f-addr" name="address" maxlength="120" value="${esc(m.address||'')}" placeholder="Fx Ørbækvej 260, 5220 Odense">`, 'Bruges af “Vis vej”, så spillerne kan navigere derhen.')}
+        </div>
+        <div class="mf-maps" id="mf-maps">${placeQ(m) ? `<a class="link small" href="${esc(mapsUrl(placeQ(m), true))}" target="_blank" rel="noopener">${pin} Tjek placeringen på kortet</a>` : ''}</div>
+      </div></section>
+      <section class="ts-step"><span class="ts-num">04</span><div class="ts-body"><h2 class="h2">Besked til holdet</h2>
+        <textarea class="mf-area" id="f-note" name="note" maxlength="300" placeholder="Valgfri. Fx mødetid, parkering eller trøjefarve." aria-label="Besked til holdet">${esc(m.note||'')}</textarea>
+        ${id ? `<div class="ts-rows">${row('Resultat', `<input class="mf-in num" id="f-res" name="result" maxlength="20" value="${esc(m.result||'')}" placeholder="Fx 4–2">`, 'Udfyldes efter kampen.')}</div>` : ''}
+      </div></section>
+      <div class="mf-actions"><button class="btn btn-primary btn-lg">${id ? 'Gem ændringer' : 'Opret kamp'} <span class="arrow">→</span></button>${id ? `<button type="button" class="link small danger-link" data-act="delmatch" data-m="${id}">Slet kamp</button>` : ''}</div>
     </form>
   </div>`;
 }
@@ -572,6 +592,13 @@ document.addEventListener('submit', async e => {
   } catch (err) {
     if (f.id === 'loginf') { toast(err.message, true); rpc('padel_player_names').then(n => { names = n; }).catch(() => {}); }
   } finally { if (btn && btn.isConnected) btn.disabled = false; }
+});
+
+document.addEventListener('input', e => {
+  if (e.target.id !== 'f-loc' && e.target.id !== 'f-addr') return;
+  const box = $('#mf-maps'); if (!box) return;
+  const q = placeQ({location: $('#f-loc').value.trim(), address: $('#f-addr').value.trim()});
+  box.innerHTML = q ? `<a class="link small" href="${esc(mapsUrl(q, true))}" target="_blank" rel="noopener">${pin} Tjek placeringen på kortet</a>` : '';
 });
 
 window.PADEL = {
