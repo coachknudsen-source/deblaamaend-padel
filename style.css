@@ -720,3 +720,4 @@ main{min-height:70vh;padding-bottom:var(--s9)}
   .nav{gap:0;padding:5px}
   .nav a{font-size:12px;padding:10px 5px;min-width:0;white-space:nowrap;flex:1 1 auto}
 }
+.courts.one{grid-template-columns:1fr;display:inline-grid}

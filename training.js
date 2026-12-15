@@ -222,11 +222,11 @@ function vHome() {
   const days = wednesdays(), next = days[0];
   const me = D().me;
   const nextCard = () => {
-    const d = tday(next), s = tsign(next), yes = s.filter(x => x.status === 'ja').length, booked = d.rantz || d.city, mine = tstatus(next, me.id);
+    const d = tday(next), s = tsign(next), yes = s.filter(x => x.status === 'ja').length, booked = Object.keys(C.courts).some(k => d[k]), mine = tstatus(next, me.id);
     return `<div class="next">${P.courtArt()}
       <div class="eyebrow">Næste træning · <span class="count">${P.relDay(next)}</span></div>
       <h2>${fmtDay(next)}</h2>
-      <p>Kl. ${C.time} · ${booked ? `${C.bookedTxt([d.rantz && 'rantz', d.city && 'city'].filter(Boolean).map(courtName))}` : '<span style="color:#F2A93B">Bane ikke booket endnu</span>'} · ${yes} tilmeldt</p>
+      <p>Kl. ${C.time} · ${booked ? `${C.bookedTxt(Object.keys(C.courts).filter(k => d[k]).map(courtName))}` : `<span style="color:#F2A93B">${C.notBooked}</span>`} · ${yes} tilmeldt</p>
       <div class="row-end"><div class="rsvp" role="group" aria-label="Din tilmelding">${signBtn(next, 'ja', mine)}${signBtn(next, 'nej', mine)}</div></div></div>`;
   };
   return `<div class="wrap view">
@@ -246,7 +246,7 @@ function calRow(day) {
   const d = dt(day), td = tday(day), s = tsign(day), me = D().me, mine = tstatus(day, me.id);
   const yes = s.filter(x => x.status === 'ja'), no = s.filter(x => x.status === 'nej');
   const answered = new Set(s.map(x => x.player_id)); const missing = team().filter(p => !answered.has(p.id));
-  const booked = td.rantz || td.city, bk = bookers(day);
+  const booked = Object.keys(C.courts).some(k => td[k]), bk = bookers(day);
   const opts = (slot) => { const cur = (bk.find(b => b.slot === slot) || {}).player_id;
     return `<select class="mini-select" data-tbook="${day}" data-slot="${slot}" aria-label="Bane booket af, plads ${slot}"><option value="">${slot === 1 ? 'Booket af…' : '+ booker 2'}</option>${team().map(p => `<option value="${p.id}" ${cur === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`; };
   const others = P.isAdmin() ? all().filter(p => !answered.has(p.id) && p.id !== me.id) : all().filter(p => p.guest && !answered.has(p.id));
@@ -258,7 +258,7 @@ function calRow(day) {
       ${yes.length ? `<ol class="order">${yes.map((x, i) => `<li class="${x.player_id === me.id ? 'me' : ''}"><span class="n num">${i + 1}</span>${esc(pl(x.player_id).name)}${pl(x.player_id).guest ? ' <em>gæst</em>' : ''}${(P.isAdmin() || pl(x.player_id).guest) && x.player_id !== me.id ? `<button class="x" data-act="t-sign-other" data-day="${day}" data-p="${x.player_id}" data-s="" aria-label="Fjern ${esc(pl(x.player_id).name)}">×</button>` : ''}</li>`).join('')}</ol>` : ''}
       ${no.length ? `<div class="absent small mute">Afbud: ${no.map(x => esc(pl(x.player_id).name)).join(', ')}</div>` : ''}
       <div class="cd-tools">
-        <div class="courts" role="group" aria-label="Bane booket hos"><button type="button" aria-pressed="${td.rantz}" data-act="t-court" data-day="${day}" data-c="rantz">${courtName('rantz')}</button><button type="button" aria-pressed="${td.city}" data-act="t-court" data-day="${day}" data-c="city">${courtName('city')}</button></div>
+        <div class="courts ${Object.keys(C.courts).length === 1 ? 'one' : ''}" role="group" aria-label="Bane booket hos">${Object.keys(C.courts).map(k => `<button type="button" aria-pressed="${td[k]}" data-act="t-court" data-day="${day}" data-c="${k}">${courtName(k)}</button>`).join('')}</div>
         <div class="bookers">${opts(1)}${bk.length ? opts(2) : ''}</div>
         ${others.length ? `<select class="mini-select ghosty" data-tother="${day}" aria-label="Tilmeld en anden"><option value="">+ Tilmeld ${P.isAdmin() ? 'en anden' : 'gæst'}</option>${others.map(p => `<option value="${p.id}">${esc(p.name)}${p.guest ? ' (gæst)' : ''}</option>`).join('')}</select>` : ''}
       </div>
@@ -606,8 +606,8 @@ return { view, keepScroll: false };
 const RE = b => [new RegExp('^#\\/' + b + '\\/t\\/(\\d+)(\\/(overblik|spillere))?$'), new RegExp('^#\\/' + b + '\\/t\\/(\\d+)')];
 window.Training = makeSport({sport: 'padel', name: 'Træning', base: '#/traening', reT: RE('traening')[0], reT0: RE('traening')[1], wd: 3, time: '18–20',
   label: 'Onsdagstræning', eyebrow: 'Fællestræning · onsdag 18–20', title: 'Onsdags&shy;<br><span class="serif">træning.</span>',
-  courts: {rantz: 'Rantz', city: 'City'}, bookedTxt: n => 'Bane booket hos ' + n.join(' og ')});
+  courts: {rantz: 'Rantz', city: 'City'}, bookedTxt: n => 'Bane booket hos ' + n.join(' og '), notBooked: 'Bane ikke booket endnu'});
 window.Badminton = makeSport({sport: 'badminton', name: 'Badminton', base: '#/badminton', reT: RE('badminton')[0], reT0: RE('badminton')[1], wd: 1, time: '20–21',
   label: 'Badminton · mandag', eyebrow: 'Badminton · mandag 20–21', title: 'Mandags&shy;<br><span class="serif">badminton.</span>',
-  courts: {rantz: 'Bane 1', city: 'Bane 2'}, bookedTxt: n => n.join(' og ') + ' booket'});
+  courts: {rantz: 'Skårup'}, bookedTxt: () => 'Booket i Skårup', notBooked: 'Skårup ikke booket endnu'});
 if (!location.hash || location.hash === '#/' || location.hash.startsWith('#/traening') || location.hash.startsWith('#/badminton')) window.PADEL.render();
