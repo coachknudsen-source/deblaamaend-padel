@@ -142,13 +142,16 @@ function vLogin() {
     <div class="login-form">
       <div class="eyebrow">Log ind</div>
       <h2 class="h1" style="margin-top:12px">Hvem er du?</h2>
-      ${names ? `<ul class="names">${names.map(n => `<li><button type="button" aria-pressed="${n.id===loginSel}" data-act="pick" data-id="${n.id}">${mono(n)}<span>${esc(n.name)}</span></button></li>`).join('')}</ul>`
+      ${names ? `<ul class="names">${names.map(n => `<li><button type="button" aria-pressed="${n.id===loginSel}" data-act="pick" data-id="${n.id}">${mono(n)}<span>${esc(n.name)}</span>${n.has_password ? '' : '<span class="new">Ny</span>'}</button></li>`).join('')}</ul>`
         : '<div class="skel" style="margin-top:24px"></div>'}
-      ${sel && sel.has_password ? `<form id="loginf" class="pw-step" autocomplete="on">
+      ${sel ? `<form id="loginf" class="pw-step" autocomplete="on">
         <input type="text" name="username" value="${esc(sel.name)}" autocomplete="username" hidden>
-        <div class="field"><label for="pw">Admin-kode for ${esc(sel.name)}</label>
-          <input class="input" type="password" id="pw" required autocomplete="current-password"></div>
+        <div class="field"><label for="pw">${sel.has_password ? `Adgangskode for ${esc(sel.name)}` : `Vælg din adgangskode, ${esc(sel.name)}`}</label>
+          <input class="input" type="password" id="pw" required minlength="4" autocomplete="${sel.has_password ? 'current-password' : 'new-password'}">
+          ${sel.has_password ? '' : '<span class="hint">Mindst 4 tegn. Første gang du logger ind, bliver koden din.</span>'}</div>
+        ${sel.has_password ? '' : `<div class="field"><label for="pw2">Gentag adgangskode</label><input class="input" type="password" id="pw2" required minlength="4" autocomplete="new-password"></div>`}
         <button class="btn btn-primary btn-lg" style="width:100%">Log ind <span class="arrow">→</span></button>
+        ${sel.has_password ? '<p class="small mute" style="margin-top:14px">Glemt koden? Bed Henrik K om at nulstille den.</p>' : ''}
       </form>` : ''}
     </div></section>`;
 }
@@ -431,7 +434,8 @@ function vAdmin() {
       </section>
       <section>
         <div class="section-head"><h2 class="h2">Truppen</h2><span class="mute small">${active().length} aktive</span></div>
-        <ul class="list">${D.players.map(p => `<li style="${p.active ? '' : 'opacity:.5'}"><div class="grow" style="display:flex;align-items:center;gap:12px">${mono(p)}<div><b>${esc(p.name)}</b><span>${!p.active ? 'Inaktiv' : p.id === D.me.id ? 'Admin' : 'Spiller'}</span></div></div>
+        <ul class="list">${D.players.map(p => `<li style="${p.active ? '' : 'opacity:.5'}"><div class="grow" style="display:flex;align-items:center;gap:12px">${mono(p)}<div><b>${esc(p.name)}</b><span>${!p.active ? 'Inaktiv' : p.guest ? 'Gæst' : p.has_password ? (p.id === D.me.id ? 'Admin' : 'Har valgt kode') : 'Har ikke logget ind endnu'}</span></div></div>
+          ${p.id !== D.me.id && p.has_password && !p.guest ? `<button class="btn btn-sm btn-ghost" data-act="resetpw" data-p="${p.id}">Nulstil kode</button>` : ''}
           <span class="sport-tg" role="group" aria-label="Adgang for ${esc(p.name)}">${[['padel','Padel'],['badminton','Badminton']].map(([k, t]) => `<button type="button" aria-pressed="${sp(p).includes(k)}" data-act="sport" data-p="${p.id}" data-s="${k}">${t}</button>`).join('')}</span>
           ${p.id !== D.me.id ? `<button class="btn btn-sm" data-act="toggleactive" data-p="${p.id}" data-a="${p.active ? 0 : 1}">${p.active ? 'Deaktivér' : 'Aktivér'}</button>` : ''}</li>`).join('')}</ul>
         <form id="addpf" class="inline-form"><label class="sr" for="np">Ny spiller</label><input class="input" id="np" name="name" placeholder="Navn på ny spiller" maxlength="30" required><button class="btn btn-primary" style="height:48px">Tilføj</button></form>
@@ -443,13 +447,13 @@ function vAdmin() {
 function vProfil() {
   return `<div class="wrap view">
     <section class="hero" style="grid-template-columns:1fr"><div><div class="eyebrow">Din profil</div><h1 class="display" style="margin-top:18px">${esc(D.me.name.split(' ')[0])}<span class="serif">.</span></h1></div></section>
-    ${D.me.is_admin ? `<form id="pwf" class="form section" style="margin-top:48px">
+    <form id="pwf" class="form section" style="margin-top:48px">
       <div class="section-head" style="margin-bottom:24px"><h2 class="h2">Skift adgangskode</h2></div>
       <input type="text" name="username" value="${esc(D.me.name)}" autocomplete="username" hidden>
       <div class="field"><label for="po">Nuværende adgangskode</label><input class="input" type="password" id="po" name="old" required autocomplete="current-password"></div>
       <div class="field"><label for="pn">Ny adgangskode</label><input class="input" type="password" id="pn" name="new" required minlength="4" autocomplete="new-password"><span class="hint">Mindst 4 tegn.</span></div>
       <div class="actions"><button class="btn btn-primary btn-lg">Gem ny kode</button><button type="button" class="btn btn-lg btn-ghost" data-act="logout">Log ud</button></div>
-    </form>` : `<div class="section" style="margin-top:48px"><button type="button" class="btn btn-lg btn-ghost" data-act="logout">Log ud</button></div>`}
+    </form>
   </div>`;
 }
 const notFound = () => `<div class="wrap view"><div class="empty section"><span class="serif">Siden findes ikke</span><a class="link" href="#/traening">Til forsiden</a></div></div>`;
@@ -503,8 +507,6 @@ window.addEventListener('scroll', () => $('#head').classList.toggle('scrolled', 
 async function handle(el, e) {
   const a = el.dataset.act;
   if (a === 'pick') {
-    const n = (names || []).find(x => x.id === +el.dataset.id);
-    if (n && !n.has_password) { loginQuick(n.id); return; }
     loginSel = +el.dataset.id; render(true); setTimeout(() => { const p = $('#pw'); if (p) { p.focus(); p.scrollIntoView({block:'center', behavior:'smooth'}); } }, 30); }
   else if (a === 'signup') {
     const mid = +el.dataset.m, s = el.dataset.s, cur = mine(mid);
@@ -567,12 +569,9 @@ async function doLogin(id, pw) {
   const r = await rpc('padel_login', {p_player_id: id, p_password: pw});
   if (r && r.error) throw new Error(r.error);
   token = r.token; localStorage.setItem(TK, token); loginSel = null;
-  toast(`Velkommen, ${r.name.split(' ')[0]}`);
+  toast(r.first ? `Velkommen, ${r.name.split(' ')[0]}. Din kode er gemt.` : `Velkommen, ${r.name.split(' ')[0]}`);
   if (!location.hash || location.hash === '#/traening') render(); else location.hash = '#/traening';
   await load();
-}
-async function loginQuick(id) {
-  try { await doLogin(id, null); } catch (err) { toast(err.message, true); }
 }
 document.addEventListener('submit', async e => {
   e.preventDefault();
@@ -580,6 +579,8 @@ document.addEventListener('submit', async e => {
   if (btn) btn.disabled = true;
   try {
     if (f.id === 'loginf') {
+      const pw2 = $('#pw2');
+      if (pw2 && pw2.value !== $('#pw').value) { toast('De to adgangskoder er ikke ens', true); return; }
       await doLogin(loginSel, $('#pw').value);
     } else if (f.id === 'matchf') {
       const id = (location.hash.match(/kamp\/(\d+)/) || [])[1];
