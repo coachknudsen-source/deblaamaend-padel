@@ -1,0 +1,9 @@
+-- 002 Træning (applied in Supabase as migration "padel_training", 2026-12-15)
+-- Tables: padel_training_days (Rantz/City booked), padel_training_signups (ja/nej, ordered by created_at),
+--         padel_training_bookers (max 2 per day), padel_tournaments (state jsonb, running/done),
+--         padel_tournament_results (points/wins/draws/losses/bonus per player).
+-- padel_players gained: guest boolean, sort_order int.
+-- RPCs: padel_training_signup, padel_training_court, padel_training_booker, padel_add_guest,
+--       padel_player_admin (rename/guest/delete/up/down; admin), padel_tournament_save, padel_tournament_get,
+--       padel_tournament_delete; padel_data returns tdays/tsignups/tbookers/tournaments/tresults.
+-- All tables: RLS on, no grants to anon/authenticated; access only through the SECURITY DEFINER functions.

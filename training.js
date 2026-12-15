@@ -1,0 +1,568 @@
+/* De Blå Mænd — onsdagstræning: kalender, turnering, rangliste, spillere. */
+(() => {
+'use strict';
+const P = window.PADEL;
+const $ = s => document.querySelector(s);
+const { esc, mono, dt, MON, MONL, WD, WDL } = P;
+const D = () => P.D;
+
+/* ---------------- local state ---------------- */
+const S = {
+  setup: null,          // setup form state
+  tcache: {},           // tournament id -> {id, day, status, state}
+  sel: null,            // selected player (racket) in play view
+  editing: null,        // player id being renamed
+  showFix: false,
+  rankTab: 'point',
+  saving: {},
+};
+const T = { left: 0, total: 0, running: false, end: 0, h: null, lock: null, rung: false };
+
+/* ---------------- helpers ---------------- */
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const todayIso = () => iso(P.today());
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const key = (a, b) => a < b ? a + '-' + b : b + '-' + a;
+const all = () => D().players.filter(p => p.active);
+const team = () => all().filter(p => !p.guest);
+const pl = id => (D().P[id]) || {id, name: '?'};
+const first = n => { const f = String(n).split(' ')[0]; const P0 = window.PADEL.D; return P0 && P0.players.filter(p => p.active && String(p.name).split(' ')[0] === f).length > 1 ? String(n) : f; };
+const fmtDay = s => { const d = dt(s); return `${WDL[d.getDay()]} ${d.getDate()}. ${MONL[d.getMonth()]}`; };
+const shortDay = s => { const d = dt(s); return `${d.getDate()}. ${MON[d.getMonth()]}`; };
+const nameOf = (st, id) => (st && st.names && st.names[id]) || pl(id).name;
+
+function wednesdays() {
+  const out = [], t = P.today(), end = new Date(t); end.setDate(end.getDate() + 61);
+  const d = new Date(t); while (d.getDay() !== 3) d.setDate(d.getDate() + 1);
+  for (; d <= end; d.setDate(d.getDate() + 7)) out.push(iso(d));
+  return out;
+}
+const tday = day => D().tdays.find(x => x.day === day) || {day, rantz: false, city: false};
+const tsign = day => D().tsignups.filter(s => s.day === day);
+const tstatus = (day, pid) => (D().tsignups.find(s => s.day === day && s.player_id === pid) || {}).status || '';
+const bookers = day => D().tbookers.filter(b => b.day === day).sort((a, b) => a.slot - b.slot);
+
+/* ---------------- ranking ---------------- */
+function doneTournaments() { return D().tournaments.filter(t => t.status === 'done').sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : a.id - b.id); }
+function ranking() {
+  const agg = {};
+  all().forEach(p => agg[p.id] = {id: p.id, total: 0, n: 0, wins: 0, sort: p.sort || p.id});
+  D().tresults.forEach(r => { const a = agg[r.p]; if (!a) return; a.total += r.pts; a.n++; a.wins += r.w; });
+  const list = Object.values(agg).map(a => ({...a, avg: a.n ? a.total / a.n : 0}));
+  list.sort((x, y) => (y.n > 0) - (x.n > 0) || y.avg - x.avg || y.total - x.total || x.sort - y.sort);
+  list.forEach(a => { a.place = a.n ? 1 + list.filter(b => b.n && b.avg > a.avg + 1e-9).length : null; });
+  return list;
+}
+const placeOf = (rows, val) => 1 + rows.filter(v => v > val).length;
+function lastPodium() {
+  const ts = doneTournaments(); if (!ts.length) return null;
+  const t = ts[ts.length - 1], rs = D().tresults.filter(r => r.t === t.id);
+  if (!rs.length) return null;
+  const pts = rs.map(r => r.pts);
+  const steps = {1: [], 2: [], 3: []};
+  rs.forEach(r => { const p = placeOf(pts, r.pts); if (p <= 3) steps[p].push(r); });
+  return {t, steps};
+}
+
+/* ---------------- tournament engine ---------------- */
+function history(rounds) {
+  const h = {pp: {}, oo: {}, games: {}, rests: {}};
+  rounds.forEach(r => {
+    r.m.forEach(m => {
+      [m.a, m.b].forEach(pr => { h.pp[key(pr[0], pr[1])] = (h.pp[key(pr[0], pr[1])] || 0) + 1; pr.forEach(x => h.games[x] = (h.games[x] || 0) + 1); });
+      m.a.forEach(x => m.b.forEach(y => h.oo[key(x, y)] = (h.oo[key(x, y)] || 0) + 1));
+    });
+    r.rest.forEach(x => h.rests[x] = (h.rests[x] || 0) + 1);
+  });
+  return h;
+}
+function buildRounds(o) {
+  // o: {ids, rankIdx:{id:i}, courts, from, total, format, fixed:[[a,b]], prev:[rounds]}
+  const h = history(o.prev);
+  const fixed = (o.fixed || []).filter(f => o.ids.includes(f[0]) && o.ids.includes(f[1]));
+  const inFixed = {}; fixed.forEach(f => { inFixed[f[0]] = f; inFixed[f[1]] = f; });
+  const rk = id => o.rankIdx[id] ?? 99;
+  const out = [];
+  for (let r = o.from; r < o.total; r++) {
+    const n = o.ids.length, c = Math.max(0, Math.min(o.courts, Math.floor(n / 4))), need = 4 * c;
+    if (!c) { out.push({m: [], rest: o.ids.slice()}); continue; }
+    // units
+    const units = []; const seen = {};
+    o.ids.forEach(id => { if (seen[id]) return; const f = inFixed[id]; if (f) { units.push(f.slice()); seen[f[0]] = seen[f[1]] = 1; } else { units.push([id]); seen[id] = 1; } });
+    const g = id => h.games[id] || 0, rs = id => h.rests[id] || 0;
+    shuffle(units).sort((a, b) => Math.max(...a.map(g)) - Math.max(...b.map(g)) || Math.min(...b.map(rs)) - Math.min(...a.map(rs)));
+    const play = [], rest = [];
+    units.forEach(u => { if (play.length + u.length <= need) play.push(...u); else rest.push(...u); });
+    if (play.length < need) { // fill by splitting a fixed pair if needed
+      while (play.length < need && rest.length) play.push(rest.shift());
+    }
+    let best = null, bs = 1e12;
+    const fixedPairs = fixed.filter(f => play.includes(f[0]) && play.includes(f[1]));
+    const singles = play.filter(x => !fixedPairs.some(f => f.includes(x)));
+    for (let k = 0; k < 2500; k++) {
+      const sg = shuffle(singles.slice()), pairs = fixedPairs.map(f => f.slice());
+      for (let i = 0; i < sg.length; i += 2) pairs.push([sg[i], sg[i + 1]]);
+      shuffle(pairs);
+      let s = 0; const ms = [];
+      for (let i = 0; i < pairs.length; i += 2) {
+        const A = pairs[i], B = pairs[i + 1]; ms.push({a: A, b: B, res: null});
+        [A, B].forEach(pr => { const fx = fixedPairs.some(f => f.includes(pr[0]) && f.includes(pr[1])); if (!fx) s += 1000 * (h.pp[key(pr[0], pr[1])] || 0); });
+        A.forEach(x => B.forEach(y => s += 3 * (h.oo[key(x, y)] || 0)));
+        const sa = rk(A[0]) + rk(A[1]), sb = rk(B[0]) + rk(B[1]);
+        if (o.format === 'topbund') {
+          s += 2.5 * Math.abs(sa - sb);
+          [A, B].forEach(pr => s += 1.2 * Math.max(0, n - Math.abs(rk(pr[0]) - rk(pr[1]))));
+        } else s += 0.6 * Math.abs(sa - sb);
+      }
+      if (s < bs) { bs = s; best = ms; }
+    }
+    best.sort((x, y) => (rk(x.a[0]) + rk(x.a[1]) + rk(x.b[0]) + rk(x.b[1])) - (rk(y.a[0]) + rk(y.a[1]) + rk(y.b[0]) + rk(y.b[1])));
+    best.forEach(m => {
+      [m.a, m.b].forEach(pr => { h.pp[key(pr[0], pr[1])] = (h.pp[key(pr[0], pr[1])] || 0) + 1; pr.forEach(x => h.games[x] = (h.games[x] || 0) + 1); });
+      m.a.forEach(x => m.b.forEach(y => h.oo[key(x, y)] = (h.oo[key(x, y)] || 0) + 1));
+    });
+    rest.forEach(x => h.rests[x] = (h.rests[x] || 0) + 1);
+    out.push({m: best, rest});
+  }
+  return out;
+}
+function repeats(rounds, fixed) {
+  const pp = {}; let rep = 0;
+  const isFixed = (a, b) => (fixed || []).some(f => f.includes(a) && f.includes(b));
+  rounds.forEach(r => r.m.forEach(m => [m.a, m.b].forEach(pr => { if (isFixed(pr[0], pr[1])) return; const k = key(pr[0], pr[1]); pp[k] = (pp[k] || 0) + 1; if (pp[k] > 1) rep++; })));
+  return rep;
+}
+function bestBuild(o) {
+  const t0 = Date.now(); let best = null, br = 1e9;
+  let it = 0; do { const r = buildRounds(o), rep = repeats(o.prev.concat(r), o.fixed); if (rep < br) { br = rep; best = r; } it++; } while (br > 0 && it < 300 && Date.now() - t0 < 1200);
+  return best;
+}
+function feasibility(n, courts, R, fixedCount) {
+  const c = Math.min(courts, Math.floor(n / 4)); if (!c) return {ok: false, msg: 'Der skal mindst være 4 spillere.'};
+  const slots = R * 2 * c - (fixedCount ? R * Math.min(fixedCount, 2 * c) : 0);
+  const avail = n * (n - 1) / 2 - fixedCount;
+  const perPlayer = R * 4 * c / n;
+  if (slots > avail || perPlayer > n - 1) return {ok: true, warn: `Med ${n} spillere og ${R} runder kan det ikke undgås, at nogle makkerpar gentages.`};
+  return {ok: true};
+}
+function standings(st) {
+  const o = {};
+  st.players.forEach(i => o[i] = {id: i, pts: 0, w: 0, d: 0, l: 0, b: 0, played: 0});
+  st.rounds.forEach(r => r.m.forEach(m => {
+    if (!m.res) return;
+    const all4 = m.a.concat(m.b); all4.forEach(i => { if (!o[i]) o[i] = {id: i, pts: 0, w: 0, d: 0, l: 0, b: 0, played: 0}; o[i].played++; });
+    if (m.res === 'd') { all4.forEach(i => { o[i].d++; o[i].pts += 1; }); return; }
+    const W = m.res === 'a' ? m.a : m.b, L = m.res === 'a' ? m.b : m.a;
+    const rp = i => (st.rp && st.rp[i]) || 0;
+    const bonus = (rp(W[0]) + rp(W[1])) < (rp(L[0]) + rp(L[1])) ? 1 : 0;
+    W.forEach(i => { o[i].w++; o[i].pts += 2 + bonus; o[i].b += bonus; });
+    L.forEach(i => o[i].l++);
+  }));
+  const list = Object.values(o).sort((a, b) => b.pts - a.pts || b.w - a.w || a.l - b.l);
+  const pts = list.map(x => x.pts); list.forEach(x => x.place = placeOf(pts, x.pts));
+  return list;
+}
+
+/* ---------------- persistence ---------------- */
+async function getT(id, force) {
+  if (!force && S.tcache[id]) return S.tcache[id];
+  const fromList = D().tournaments.find(t => t.id === id);
+  if (!force && fromList && fromList.state) { S.tcache[id] = JSON.parse(JSON.stringify(fromList)); return S.tcache[id]; }
+  const t = await P.rpc('padel_tournament_get', {p_token: P.token, p_id: id});
+  if (t) S.tcache[id] = t;
+  return t;
+}
+function persist(t) {
+  clearTimeout(S.saving[t.id]);
+  S.saving[t.id] = setTimeout(() => {
+    P.rpc('padel_tournament_save', {p_token: P.token, p_id: t.id, p_day: null, p_state: t.state, p_results: null})
+      .catch(e => P.toast('Kunne ikke gemme: ' + e.message, true));
+  }, 350);
+}
+
+/* ---------------- shared components ---------------- */
+function ball(p, size) {
+  const c = P.TONES[p.id % P.TONES.length];
+  return `<span class="tb ${size || ''}" style="--c:${c}" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="var(--ball)"/><path d="M3 14c9 5 25 5 34 0M3 26c9-5 25-5 34 0" stroke="#fff" stroke-width="1.6" fill="none" opacity=".9"/></svg><b>${esc(P.ini(p.name))}</b></span>`;
+}
+function subnav(cur) {
+  const items = [['#/traening', 'Kalender'], ['#/traening/rangliste', 'Rangliste'], ['#/traening/spillere', 'Spillere']];
+  return `<nav class="subnav" aria-label="Træning">${items.map(([h, t]) => `<a href="${h}" ${cur === h ? 'aria-current="page"' : ''}>${t}</a>`).join('')}<span class="sp"></span><a class="btn btn-primary btn-sm" href="#/traening/ny">Byg turnering</a></nav>`;
+}
+function podium() {
+  const pd = lastPodium();
+  if (!pd) return `<div class="podium-empty"><span class="serif">Skamlen venter</span><span class="mute small">Top 3 fra seneste træning vises her, når den første turnering er gemt.</span></div>`;
+  const step = (n, cls) => `<div class="step ${cls}"><div class="who">${pd.steps[n].length ? pd.steps[n].map(r => `<div class="pw">${ball(pl(r.p), 'sm')}<span>${esc(first(pl(r.p).name))}</span><em class="num">${r.pts} p</em></div>`).join('') : '<div class="pw mute">—</div>'}</div><div class="block"><span class="serif">${n}</span></div></div>`;
+  return `<div class="podium" aria-label="Top 3 fra seneste træning"><div class="eyebrow">Seneste træning · ${shortDay(pd.t.day)}</div><div class="steps">${step(2, 's2')}${step(1, 's1')}${step(3, 's3')}</div></div>`;
+}
+function runningBanner() {
+  const r = D().tournaments.filter(t => t.status === 'running');
+  if (!r.length) return '';
+  return r.map(t => { const st = t.state || {}; const cur = (st.cur || 0) + 1, tot = (st.rounds || []).length;
+    return `<a class="live" href="#/traening/t/${t.id}"><span class="dotlive"></span><span><b>Turnering i gang</b> · ${shortDay(t.day)} · runde ${cur} af ${tot}</span><span class="arrow">→</span></a>`; }).join('');
+}
+
+/* ---------------- view: calendar / overview ---------------- */
+function vHome() {
+  const days = wednesdays(), next = days[0];
+  const me = D().me;
+  const nextCard = () => {
+    const d = tday(next), s = tsign(next), yes = s.filter(x => x.status === 'ja').length, booked = d.rantz || d.city, mine = tstatus(next, me.id);
+    return `<div class="next">${P.courtArt()}
+      <div class="eyebrow">Næste træning · <span class="count">${P.relDay(next)}</span></div>
+      <h2>${fmtDay(next)}</h2>
+      <p>Kl. 18–20 · ${booked ? `Bane booket${d.rantz ? ' hos Rantz' : ''}${d.city ? (d.rantz ? ' og City' : ' hos City') : ''}` : '<span style="color:#F2A93B">Bane ikke booket endnu</span>'} · ${yes} tilmeldt</p>
+      <div class="row-end"><div class="rsvp" role="group" aria-label="Din tilmelding">${signBtn(next, 'ja', mine)}${signBtn(next, 'nej', mine)}</div></div></div>`;
+  };
+  return `<div class="wrap view">
+    <section class="hero">
+      <div><div class="eyebrow">Fællestræning · onsdag 18–20</div><h1 class="display" style="margin-top:18px">Onsdags&shy;<br><span class="serif">træning.</span></h1></div>
+      <div class="hero-meta">${nextCard()}</div>
+    </section>
+    ${runningBanner()}
+    <section class="section" style="margin-top:56px">${podium()}</section>
+    <section class="section">${subnav('#/traening')}
+      <ol class="cal">${days.map(calRow).join('')}</ol>
+    </section>
+  </div>`;
+}
+const signBtn = (day, k, mine) => `<button type="button" class="${k}" aria-pressed="${mine === k}" data-act="t-sign" data-day="${day}" data-s="${k}"><span class="pip"></span>${k === 'ja' ? 'Tilmeld' : 'Meld afbud'}</button>`;
+function calRow(day) {
+  const d = dt(day), td = tday(day), s = tsign(day), me = D().me, mine = tstatus(day, me.id);
+  const yes = s.filter(x => x.status === 'ja'), no = s.filter(x => x.status === 'nej');
+  const answered = new Set(s.map(x => x.player_id)); const missing = team().filter(p => !answered.has(p.id));
+  const booked = td.rantz || td.city, bk = bookers(day);
+  const opts = (slot) => { const cur = (bk.find(b => b.slot === slot) || {}).player_id;
+    return `<select class="mini-select" data-tbook="${day}" data-slot="${slot}" aria-label="Bane booket af, plads ${slot}"><option value="">${slot === 1 ? 'Booket af…' : '+ booker 2'}</option>${team().map(p => `<option value="${p.id}" ${cur === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`; };
+  const others = P.isAdmin() ? all().filter(p => !answered.has(p.id) && p.id !== me.id) : all().filter(p => p.guest && !answered.has(p.id));
+  return `<li class="cd ${booked ? 'booked' : 'unbooked'}">
+    <div class="cd-icon" title="${booked ? 'Bane booket' : 'Husk at booke bane'}"><span class="w">${WD[d.getDay()]}</span><span class="d num">${d.getDate()}</span><span class="m">${MON[d.getMonth()]}</span></div>
+    <div class="cd-main">
+      <div class="cd-top"><div class="cd-counts num"><span class="c-yes"><b>${yes.length}</b> tilmeldt</span><span class="c-no"><b>${no.length}</b> afbud</span><span class="c-none"><b>${missing.length}</b> mangler svar</span></div>
+        <div class="rsvp" role="group" aria-label="Din tilmelding ${fmtDay(day)}">${signBtn(day, 'ja', mine)}${signBtn(day, 'nej', mine)}</div></div>
+      ${yes.length ? `<ol class="order">${yes.map((x, i) => `<li class="${x.player_id === me.id ? 'me' : ''}"><span class="n num">${i + 1}</span>${esc(pl(x.player_id).name)}${pl(x.player_id).guest ? ' <em>gæst</em>' : ''}${(P.isAdmin() || pl(x.player_id).guest) && x.player_id !== me.id ? `<button class="x" data-act="t-sign-other" data-day="${day}" data-p="${x.player_id}" data-s="" aria-label="Fjern ${esc(pl(x.player_id).name)}">×</button>` : ''}</li>`).join('')}</ol>` : ''}
+      ${no.length ? `<div class="absent small mute">Afbud: ${no.map(x => esc(pl(x.player_id).name)).join(', ')}</div>` : ''}
+      <div class="cd-tools">
+        <div class="courts" role="group" aria-label="Bane booket hos"><button type="button" aria-pressed="${td.rantz}" data-act="t-court" data-day="${day}" data-c="rantz">Rantz</button><button type="button" aria-pressed="${td.city}" data-act="t-court" data-day="${day}" data-c="city">City</button></div>
+        <div class="bookers">${opts(1)}${bk.length ? opts(2) : ''}</div>
+        ${others.length ? `<select class="mini-select ghosty" data-tother="${day}" aria-label="Tilmeld en anden"><option value="">+ Tilmeld ${P.isAdmin() ? 'en anden' : 'gæst'}</option>${others.map(p => `<option value="${p.id}">${esc(p.name)}${p.guest ? ' (gæst)' : ''}</option>`).join('')}</select>` : ''}
+      </div>
+    </div>
+  </li>`;
+}
+
+/* ---------------- view: ranking ---------------- */
+function vRank(tab) {
+  const R = ranking(), ts = doneTournaments(), me = D().me;
+  const res = (t, p) => D().tresults.find(r => r.t === t && r.p === p);
+  const dayPlace = {}; ts.forEach(t => { const rs = D().tresults.filter(r => r.t === t.id), pts = rs.map(r => r.pts); rs.forEach(r => dayPlace[t.id + ':' + r.p] = placeOf(pts, r.pts)); });
+  let rows = R.filter(r => r.n || !pl(r.id).guest);
+  if (tab === 'flittigste') { rows = rows.slice().sort((a, b) => b.n - a.n || b.avg - a.avg); const ns = rows.map(r => r.n); rows.forEach(r => r.fplace = placeOf(ns, r.n)); }
+  const medal = p => p === 1 ? 'gold' : p === 2 ? 'silver' : p === 3 ? 'bronze' : '';
+  const body = rows.map(r => { const p = pl(r.id), place = tab === 'flittigste' ? r.fplace : r.place;
+    return `<tr class="${r.id === me.id ? 'meRow' : ''}"><td class="pl-cell"><span class="place num ${medal(place)}">${place || '–'}</span>${ball(p, 'sm')}<span>${esc(p.name)}${p.guest ? ' <em class="g">gæst</em>' : ''}</span></td>
+      <td class="num strong">${tab === 'flittigste' ? r.n : (r.n ? r.avg.toFixed(2).replace('.', ',') : '–')}</td><td class="num">${r.total}</td><td class="num">${tab === 'flittigste' ? (r.n ? r.avg.toFixed(2).replace('.', ',') : '–') : r.n}</td>
+      ${ts.slice().reverse().map(t => { const x = res(t.id, r.id); if (!x) return '<td class="num faint">·</td>'; const dp = dayPlace[t.id + ':' + r.id];
+        return `<td class="num">${dp === 1 ? '<span class="cup" title="Dagens vinder">🏆</span>' : ''}${x.pts}<sup>${dp}.</sup></td>`; }).join('')}</tr>`; }).join('');
+  return `<div class="wrap view">
+    <section class="hero"><div><div class="eyebrow">Onsdagstræning</div><h1 class="display" style="margin-top:18px">Rang&shy;<br><span class="serif">listen.</span></h1></div>
+      <p class="lead">Placering efter gennemsnit: samlede point delt med antal gange spillet. Sejr 2, uafgjort 1, nederlag 0, plus bonuspoint, når et lavere rangeret par vinder.</p></section>
+    <section class="section">${subnav('#/traening/rangliste')}
+      <div class="tabs" role="tablist"><a role="tab" href="#/traening/rangliste" aria-selected="${tab !== 'flittigste'}">Point</a><a role="tab" href="#/traening/rangliste/flittigste" aria-selected="${tab === 'flittigste'}">Flittigste</a></div>
+      <div class="matrix-wrap"><table class="matrix rank"><thead><tr><th scope="col">Spiller</th><th scope="col">${tab === 'flittigste' ? 'Gange' : 'Snit'}</th><th scope="col">Point</th><th scope="col">${tab === 'flittigste' ? 'Snit' : 'Gange'}</th>
+        ${ts.slice().reverse().map(t => `<th scope="col"><a href="#/traening/t/${t.id}/overblik"><b class="num">${shortDay(t.day)}</b>se</a></th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>
+    </section>
+    <section class="section"><div class="section-head"><h2 class="h2">Gemte turneringer</h2><span class="mute small">${P.plural(ts.length, 'turnering', 'turneringer')}</span></div>
+      ${ts.length ? `<ul class="list">${ts.slice().reverse().map(t => { const rs = D().tresults.filter(r => r.t === t.id), top = rs.slice().sort((a, b) => b.pts - a.pts)[0];
+        return `<li><div class="grow"><b>${fmtDay(t.day)}</b><span>${rs.length} spillere${top ? ` · vinder: ${esc(pl(top.p).name)} (${top.pts} p)` : ''}</span></div><a class="btn btn-sm" href="#/traening/t/${t.id}/overblik">Se</a>${P.isAdmin() ? `<button class="btn btn-sm btn-ghost btn-danger" data-act="t-del" data-id="${t.id}">Slet</button>` : ''}</li>`; }).join('')}</ul>`
+        : '<div class="empty"><span class="serif">Ingen turneringer endnu</span><a class="btn btn-primary" style="margin-top:16px" href="#/traening/ny">Byg den første</a></div>'}
+    </section></div>`;
+}
+
+/* ---------------- view: players ---------------- */
+function vPlayers() {
+  const R = ranking(), admin = P.isAdmin(), byId = {}; R.forEach(r => byId[r.id] = r);
+  const list = all().slice().sort((a, b) => (a.sort || a.id) - (b.sort || b.id));
+  return `<div class="wrap view">
+    <section class="hero"><div><div class="eyebrow">Onsdagstræning</div><h1 class="display" style="margin-top:18px">Spil&shy;<br><span class="serif">lerne.</span></h1></div>
+      <p class="lead">Holdspillere kan udtages til holdkampe. Gæster spiller kun træning. Rækkefølgen bruges som styrke, indtil der er spillet turneringer.</p></section>
+    <section class="section">${subnav('#/traening/spillere')}
+      <ul class="list plist">${list.map((p, i) => { const r = byId[p.id] || {};
+        return `<li><span class="num mute" style="width:22px">${i + 1}</span>${ball(p)}
+          <div class="grow">${S.editing === p.id ? `<form class="inline-rename" data-tren="${p.id}"><input class="input" name="name" value="${esc(p.name)}" maxlength="30" aria-label="Nyt navn" required><button class="btn btn-sm btn-primary">Gem</button></form>` : `<b>${esc(p.name)}</b><span class="num">${r.n ? `${r.avg.toFixed(2).replace('.', ',')} i snit · ${r.total} point · ${r.n} gange` : 'Ingen turneringer endnu'}</span>`}</div>
+          ${admin && p.id !== D().me.id ? `<button class="chip-toggle ${p.guest ? 'guest' : ''}" data-act="t-guest" data-p="${p.id}" data-v="${!p.guest}" title="Tryk for at skifte">${p.guest ? 'Gæst' : 'Holdspiller'}</button>` : `<span class="chip-toggle static ${p.guest ? 'guest' : ''}">${p.guest ? 'Gæst' : 'Holdspiller'}</span>`}
+          ${admin ? `<span class="ctrl"><button class="icon" data-act="t-move" data-p="${p.id}" data-v="up" aria-label="Flyt ${esc(p.name)} op" ${i === 0 ? 'disabled' : ''}>↑</button><button class="icon" data-act="t-move" data-p="${p.id}" data-v="down" aria-label="Flyt ${esc(p.name)} ned" ${i === list.length - 1 ? 'disabled' : ''}>↓</button><button class="icon" data-act="t-rename" data-p="${p.id}" aria-label="Omdøb ${esc(p.name)}">✎</button>${p.id !== D().me.id ? `<button class="icon danger" data-act="t-delp" data-p="${p.id}" aria-label="Slet ${esc(p.name)}">×</button>` : ''}</span>` : ''}
+        </li>`; }).join('')}</ul>
+      <form class="inline-form" id="t-addguest"><label class="sr" for="gname">Ny gæst</label><input class="input" id="gname" name="name" placeholder="Navn på gæst" maxlength="30" required><button class="btn btn-primary" style="height:48px">Tilføj gæst</button></form>
+      ${admin ? '<p class="small mute" style="margin-top:12px">Nye holdspillere med login tilføjes under Admin.</p>' : ''}
+    </section></div>`;
+}
+
+/* ---------------- view: setup ---------------- */
+function defaultDay() { const t = P.today(); const d = new Date(t); while (d.getDay() !== 3) d.setDate(d.getDate() + 1); return iso(t.getDay() === 3 ? t : d); }
+function initSetup() {
+  const day = defaultDay();
+  const yes = D().tsignups.filter(s => s.day === day && s.status === 'ja').map(s => s.player_id);
+  S.setup = {day, courts: 2, len: 15, total: 120, format: 'all', present: yes.filter(id => D().P[id] && D().P[id].active), fixed: []};
+}
+function vSetup() {
+  if (!S.setup) initSetup();
+  const s = S.setup, R = Math.max(1, Math.floor(s.total / s.len)), n = s.present.length;
+  const rankList = ranking();
+  const order = rankList.map(r => r.id).filter(id => D().P[id]);
+  const f = feasibility(n, s.courts, R, s.fixed.length);
+  const can = n >= 4;
+  const c = Math.min(s.courts, Math.floor(n / 4));
+  return `<div class="wrap view">
+    <a class="back" href="#/traening">← Træning</a>
+    <section class="match-head"><div><div class="eyebrow">Ny turnering</div><h1 class="h1" style="margin-top:14px">Byg aftenens turnering</h1></div></section>
+    <div class="form section setup" style="margin-top:40px;max-width:none">
+      <div class="setup-grid">
+        <div class="field"><label for="t-day">Dato</label><input class="input" type="date" id="t-day" data-tset="day" value="${s.day}"></div>
+        <div class="field"><span class="flabel">Baner</span><div class="toggle">${[1, 2].map(v => `<input type="radio" id="c${v}" name="courts" data-tset="courts" value="${v}" ${s.courts === v ? 'checked' : ''}><label for="c${v}">${v} ${v === 1 ? 'bane' : 'baner'}</label>`).join('')}</div></div>
+        <div class="field"><label for="t-len">Minutter pr. kamp</label><select class="select" id="t-len" data-tset="len">${[10, 12, 15, 20, 25, 30].map(v => `<option ${s.len === v ? 'selected' : ''} value="${v}">${v} min</option>`).join('')}</select></div>
+        <div class="field"><label for="t-total">Samlet længde</label><select class="select" id="t-total" data-tset="total">${[60, 75, 90, 105, 120].map(v => `<option ${s.total === v ? 'selected' : ''} value="${v}">${v} min</option>`).join('')}</select><span class="hint">${R} runder</span></div>
+      </div>
+      <div class="field"><span class="flabel">Format</span><div class="toggle wide">${[['all', 'Alle mod alle'], ['topbund', 'Top/bund']].map(([v, t]) => `<input type="radio" id="f-${v}" name="format" data-tset="format" value="${v}" ${s.format === v ? 'checked' : ''}><label for="f-${v}">${t}</label>`).join('')}</div>
+        <span class="hint">${s.format === 'all' ? 'Spillerne roterer, så ingen får samme makker igen, og modstanderne veksler mest muligt.' : 'Stærke og svage spillere sættes sammen efter ranglisten, så kampene bliver jævne.'}</span></div>
+
+      <div class="section-head" style="margin-top:32px"><h2 class="h2">Hvem er mødt op?</h2><span class="mute small num">${n} valgt${c ? ` · ${4 * c} spiller ad gangen` : ''}</span></div>
+      <p class="small mute" style="margin:12px 0 0">Udfyldt ud fra tilmeldingerne til ${shortDay(s.day)}. Tryk for at ændre.</p>
+      <div class="tiles">${order.map(id => { const p = pl(id); const on = s.present.includes(id);
+        return `<button type="button" class="tile ${on ? 'on' : ''}" aria-pressed="${on}" data-act="t-present" data-p="${id}">${ball(p)}<span>${esc(p.name)}</span>${p.guest ? '<em>gæst</em>' : ''}</button>`; }).join('')}</div>
+      <form class="inline-form" id="t-addguest2"><label class="sr" for="g2">Ny gæst</label><input class="input" id="g2" name="name" placeholder="Tilføj gæst til i aften" maxlength="30" required><button class="btn" style="height:48px">Tilføj</button></form>
+
+      <details class="fixbox" ${S.showFix || s.fixed.length ? 'open' : ''}><summary>Par der skal træne <span class="mute">(${s.fixed.length}/6)</span></summary>
+        <p class="small mute">Faste par spiller sammen hver gang, de er på banen, og sidder over sammen. De øvrige regler gælder stadig for resten.</p>
+        ${s.fixed.map((fx, i) => `<div class="fixrow"><span>${esc(pl(fx[0]).name)} &amp; ${esc(pl(fx[1]).name)}</span><button class="icon danger" data-act="t-unfix" data-i="${i}" aria-label="Fjern par">×</button></div>`).join('')}
+        ${s.fixed.length < 6 ? (() => { const used = new Set([].concat(...s.fixed)); const free = s.present.filter(id => !used.has(id));
+          return free.length >= 2 ? `<div class="fixrow add"><select class="select" id="fx-a"><option value="">Spiller</option>${free.map(id => `<option value="${id}">${esc(pl(id).name)}</option>`).join('')}</select><span>&amp;</span><select class="select" id="fx-b"><option value="">Makker</option>${free.map(id => `<option value="${id}">${esc(pl(id).name)}</option>`).join('')}</select><button class="btn" data-act="t-fix">Tilføj par</button></div>` : '<p class="small mute">Vælg flere spillere for at sætte par sammen.</p>'; })() : ''}
+      </details>
+
+      ${!can ? '<div class="notice">Der skal være mindst 4 spillere for at bygge en turnering.</div>' : f.warn ? `<div class="notice">${esc(f.warn)}</div>` : ''}
+      ${can && n % 4 && n > 4 ? `<p class="small mute" style="margin-top:12px">${n - 4 * c} sidder over hver runde. Det fordeles retfærdigt.</p>` : ''}
+      <div class="actions" style="margin-top:24px"><button class="btn btn-blue btn-lg" data-act="t-build" ${can ? '' : 'disabled'}>Byg turnering <span class="arrow">→</span></button></div>
+    </div>
+  </div>`;
+}
+
+/* ---------------- view: play ---------------- */
+function racket(st, id, ri, side) {
+  const RC = ['#D7F25A','#FF8A5B','#FFFFFF','#FFC94A','#7FE0C8','#FF6F91','#C7B5FF','#9BD1FF','#FFB86B','#B8F0A0'];
+  const p = {id, name: nameOf(st, id)}, ix = st.players.indexOf(id), c = RC[(ix < 0 ? id : ix) % RC.length], out = st.out && st.out[id] !== undefined;
+  return `<button type="button" class="racket ${S.sel === id ? 'sel' : ''} ${out ? 'out' : ''}" data-act="t-racket" data-p="${id}" aria-label="${esc(p.name)}${out ? ' (ude)' : ''}">
+    <svg viewBox="0 0 60 96" aria-hidden="true"><ellipse cx="30" cy="32" rx="24" ry="28" fill="${c}"/><g fill="rgba(14,21,37,.22)">${[0, 1, 2, 3, 4].map(r => [0, 1, 2, 3].map(q => `<circle cx="${17 + q * 9 - (r % 2) * 4.5 + 2}" cy="${16 + r * 8}" r="1.6"/>`).join('')).join('')}</g><ellipse cx="30" cy="32" rx="24" ry="28" fill="none" stroke="#0E1525" stroke-width="2.5"/><rect x="26" y="58" width="8" height="34" rx="3" fill="#0E1525"/><rect x="25" y="80" width="10" height="13" rx="3" fill="${c}"/></svg>
+    <span>${esc(first(p.name))}</span></button>`;
+}
+function vPlay(t) {
+  const st = t.state, r = st.rounds[st.cur], last = st.cur === st.rounds.length - 1, all4 = r.m.every(m => m.res);
+  const outNames = Object.keys(st.out || {}).map(Number);
+  return `<div class="wrap view play">
+    <div class="play-top"><a class="back" style="margin:0" href="#/traening">← Træning</a><a class="btn btn-sm" href="#/traening/t/${t.id}/overblik">Overblik</a></div>
+    <div class="round-head"><div><div class="eyebrow">${fmtDay(t.day)} · ${st.format === 'topbund' ? 'Top/bund' : 'Alle mod alle'}</div><h1 class="display num" style="margin-top:8px">Runde ${st.cur + 1}<span class="serif"> / ${st.rounds.length}</span></h1></div>
+      <div class="timer" role="timer"><div class="t num" id="t-clock">${fmtT(T.left || st.len * 60)}</div><div class="tb-row"><button class="btn btn-sm ${T.running ? '' : 'btn-primary'}" data-act="t-timer">${T.running ? 'Pause' : 'Start'}</button><button class="btn btn-sm btn-ghost" data-act="t-treset">Nulstil</button></div></div></div>
+    <p class="small mute tip">Tip: slå automatisk lås fra på telefonen, så skærmen holdes tændt under timeren.</p>
+    ${r.m.length ? r.m.map((m, i) => `<div class="pcourt">
+      <div class="pc-head"><span class="serif">Bane ${i + 1}</span><button class="btn btn-sm ${m.res === 'd' ? 'btn-primary' : 'btn-ghost'}" data-act="t-res" data-m="${i}" data-s="d">Uafgjort</button></div>
+      <div class="pc ${m.res ? 'has' : ''}">
+        ${['a', 'b'].map(sd => `<div class="half ${m.res === sd ? 'won' : m.res && m.res !== 'd' ? 'lost' : m.res === 'd' ? 'draw' : ''}">
+          <button type="button" class="cupbtn" data-act="t-res" data-m="${i}" data-s="${sd}" aria-pressed="${m.res === sd}" aria-label="${m[sd].map(x => esc(nameOf(st, x))).join(' og ')} vandt">🏆</button>
+          <div class="rk">${m[sd].map(x => racket(st, x, st.cur, sd)).join('')}</div></div>`).join('<div class="netv"></div>')}
+      </div></div>`).join('') : '<div class="empty">Ingen kampe i denne runde.</div>'}
+    ${S.sel ? `<div class="selbar"><span>${esc(nameOf(st, S.sel))}</span>${st.out && st.out[S.sel] !== undefined ? `<button class="btn btn-sm" data-act="t-in" data-p="${S.sel}">Sæt tilbage i turneringen</button>` : `<button class="btn btn-sm btn-danger" data-act="t-out" data-p="${S.sel}">Marker som ude (skadet / trækker sig)</button>`}<button class="btn btn-sm btn-ghost" data-act="t-unsel">Annuller</button></div>` : ''}
+    ${r.rest.length ? `<div class="rest"><span class="eyebrow">Sidder over</span>${r.rest.map(x => `<span class="person">${ball({id: x, name: nameOf(st, x)}, 'sm')}${esc(nameOf(st, x))}</span>`).join('')}</div>` : ''}
+    <p class="small mute" style="margin-top:12px">Tryk på pokalen over det vindende par. Tryk igen for at fjerne.${outNames.length ? ` Ude: ${outNames.map(x => esc(nameOf(st, x))).join(', ')}.` : ''}</p>
+    <div class="pnav"><button class="btn btn-lg" data-act="t-prev" ${st.cur === 0 ? 'disabled' : ''}>← Forrige</button>${last ? `<a class="btn btn-lg ${all4 ? 'btn-blue' : ''}" href="#/traening/t/${t.id}/overblik">Resultat →</a>` : `<button class="btn btn-lg ${all4 ? 'btn-blue' : ''}" data-act="t-next">Næste runde →</button>`}</div>
+    <div class="actions" style="margin-top:24px"><a class="btn" href="#/traening/t/${t.id}/spillere">Ret spillere (skadet / trækker sig)</a><button class="btn btn-ghost" data-act="t-finish" data-id="${t.id}">Afslut turnering og gem resultater</button></div>
+  </div>`;
+}
+function vEditPlayers(t) {
+  const st = t.state, inT = new Set(st.players);
+  const others = all().filter(p => !inT.has(p.id));
+  return `<div class="wrap view">
+    <a class="back" href="#/traening/t/${t.id}">← Tilbage til runden</a>
+    <section class="match-head"><div><div class="eyebrow">Turnering · ${fmtDay(t.day)}</div><h1 class="h1" style="margin-top:14px">Ret spillere</h1></div></section>
+    <p class="lead" style="margin-top:16px">Marker spillere som ude, eller tag nye med. De resterende runder lægges om, så turneringen kan fortsætte uden gentagne makkere, hvor det kan undgås. Spillede runder røres ikke.</p>
+    <ul class="list section" style="margin-top:32px">${st.players.map(id => { const out = st.out && st.out[id] !== undefined;
+      return `<li>${ball({id, name: nameOf(st, id)})}<div class="grow"><b>${esc(nameOf(st, id))}</b><span>${out ? `Ude fra runde ${st.out[id] + 1}` : 'Med'}</span></div>${out ? `<button class="btn btn-sm" data-act="t-in" data-p="${id}">Sæt tilbage</button>` : `<button class="btn btn-sm btn-danger" data-act="t-out" data-p="${id}">Marker som ude</button>`}</li>`; }).join('')}</ul>
+    ${others.length ? `<div class="section-head" style="margin-top:40px"><h2 class="h2">Tag flere med</h2></div><div class="tiles">${others.map(p => `<button type="button" class="tile" data-act="t-join" data-p="${p.id}">${ball(p)}<span>${esc(p.name)}</span></button>`).join('')}</div>` : ''}
+  </div>`;
+}
+function vOver(t) {
+  const st = t.state, sd = standings(st), done = t.status === 'done', fin = st.rounds.every(r => r.m.every(m => m.res));
+  const tm = (a, w) => `<span class="${w ? 'w' : ''}">${a.map(i => esc(first(nameOf(st, i)))).join(' &amp; ')}</span>`;
+  const rep = repeats(st.rounds, st.fixed);
+  const medal = p => p === 1 ? 'gold' : p === 2 ? 'silver' : p === 3 ? 'bronze' : '';
+  return `<div class="wrap view">
+    <a class="back" href="${done ? '#/traening/rangliste' : '#/traening/t/' + t.id}">← ${done ? 'Ranglisten' : 'Tilbage til runden'}</a>
+    <section class="match-head"><div><div class="eyebrow">${done ? 'Gemt turnering' : 'Overblik'} · ${fmtDay(t.day)}</div><h1 class="display" style="margin-top:14px">Stil<span class="serif">lingen.</span></h1></div></section>
+    <section class="section" style="margin-top:40px"><div class="matrix-wrap"><table class="matrix rank"><thead><tr><th>Spiller</th><th>Point</th><th>S</th><th>U</th><th>T</th><th>Bonus</th></tr></thead><tbody>
+      ${sd.map(s => `<tr><td class="pl-cell"><span class="place num ${medal(s.place)}">${s.place}</span>${ball({id: s.id, name: nameOf(st, s.id)}, 'sm')}<span>${esc(nameOf(st, s.id))}</span></td><td class="num strong">${s.pts}</td><td class="num">${s.w}</td><td class="num">${s.d}</td><td class="num">${s.l}</td><td class="num">${s.b || ''}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="small mute" style="margin-top:12px">${rep ? `${rep} makkerpar gentages (kunne ikke undgås med dette antal spillere og runder).` : 'Ingen gentagne makkerpar.'}</p></section>
+    <section class="section"><div class="section-head"><h2 class="h2">Runder</h2></div>
+      <ol class="rounds-list">${st.rounds.map((r, ri) => `<li ${done ? '' : `data-act="t-goto" data-r="${ri}" role="button" tabindex="0"`} class="${ri === st.cur && !done ? 'cur' : ''}"><span class="serif">Runde ${ri + 1}</span><div>${r.m.map((m, i) => `<div class="small">Bane ${i + 1}: ${tm(m.a, m.res === 'a')} <span class="mute">${m.res === 'd' ? 'uafgjort' : m.res ? 'mod' : 'mod'}</span> ${tm(m.b, m.res === 'b')}${m.res ? '' : ' <em class="mute">ikke spillet</em>'}</div>`).join('')}${r.rest.length ? `<div class="small mute">Over: ${r.rest.map(i => esc(nameOf(st, i))).join(', ')}</div>` : ''}</div></li>`).join('')}</ol>
+    </section>
+    ${done ? (P.isAdmin() ? `<div class="actions"><button class="btn btn-ghost btn-danger" data-act="t-del" data-id="${t.id}">Slet turnering</button></div>` : '')
+      : `<div class="actions"><button class="btn btn-blue btn-lg" data-act="t-finish" data-id="${t.id}">${fin ? 'Gem resultater' : 'Afslut turnering og gem resultater'}</button><a class="btn btn-lg" href="#/traening/t/${t.id}">Tilbage til runden</a></div>${fin ? '' : '<p class="small mute" style="margin-top:10px">Kun kampe med resultat tæller.</p>'}`}
+  </div>`;
+}
+
+/* ---------------- timer ---------------- */
+const fmtT = s => `${String(Math.floor(Math.max(0, s) / 60)).padStart(2, '0')}:${String(Math.max(0, Math.round(s)) % 60).padStart(2, '0')}`;
+function tick() {
+  if (!T.running) return;
+  T.left = Math.max(0, (T.end - Date.now()) / 1000);
+  const el = $('#t-clock'); if (el) { el.textContent = fmtT(T.left); el.classList.toggle('low', T.left <= 60); }
+  if (T.left <= 0) { T.running = false; bell(); P.render(true); return; }
+  T.h = setTimeout(tick, 250);
+}
+function bell() {
+  try { const A = new (window.AudioContext || window.webkitAudioContext)();
+    [0, .45, .9].forEach(o => { const os = A.createOscillator(), g = A.createGain(); os.type = 'sine'; os.frequency.value = 880; os.connect(g); g.connect(A.destination);
+      g.gain.setValueAtTime(.0001, A.currentTime + o); g.gain.exponentialRampToValueAtTime(.4, A.currentTime + o + .02); g.gain.exponentialRampToValueAtTime(.0001, A.currentTime + o + .4);
+      os.start(A.currentTime + o); os.stop(A.currentTime + o + .42); }); } catch (_) {}
+  if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+  P.toast('Tiden er gået');
+}
+async function wake(on) {
+  try { if (on && 'wakeLock' in navigator) T.lock = await navigator.wakeLock.request('screen'); else if (!on && T.lock) { T.lock.release(); T.lock = null; } } catch (_) {}
+}
+
+/* ---------------- router ---------------- */
+let pending = null;
+function view(h) {
+  let m;
+  if (h === '#/traening' || h === '#/traening/') return vHome();
+  if (h === '#/traening/rangliste') return vRank('point');
+  if (h === '#/traening/rangliste/flittigste') return vRank('flittigste');
+  if (h === '#/traening/spillere') return vPlayers();
+  if (h === '#/traening/ny') return vSetup();
+  if ((m = h.match(/^#\/traening\/t\/(\d+)(\/(overblik|spillere))?$/))) {
+    const id = +m[1], t = S.tcache[id] || (() => { const x = D().tournaments.find(y => y.id === id); return x && x.state ? (S.tcache[id] = JSON.parse(JSON.stringify(x))) : null; })();
+    if (!t) { if (pending !== id) { pending = id; getT(id, true).then(() => { pending = null; P.render(true); }).catch(e => P.toast(e.message, true)); } return '<div class="wrap"><div class="skel"></div><div class="skel"></div></div>'; }
+    if (t.status === 'done' && m[3] !== 'overblik') { location.replace(`#/traening/t/${id}/overblik`); return ''; }
+    if (m[3] === 'overblik') return vOver(t);
+    if (m[3] === 'spillere') return vEditPlayers(t);
+    return vPlay(t);
+  }
+  return vHome();
+}
+
+/* ---------------- actions ---------------- */
+const curT = () => { const m = location.hash.match(/^#\/traening\/t\/(\d+)/); return m ? S.tcache[+m[1]] : null; };
+function rebuildFrom(t, from) {
+  const st = t.state;
+  const ids = st.players.filter(i => !(st.out && st.out[i] !== undefined));
+  const prev = st.rounds.slice(0, from);
+  const next = bestBuild({ids, rankIdx: st.rankIdx, courts: st.courts, from, total: st.rounds.length, format: st.format, fixed: st.fixed, prev});
+  st.rounds = prev.concat(next);
+}
+const firstOpenRound = st => { for (let i = st.cur; i < st.rounds.length; i++) if (!st.rounds[i].m.some(m => m.res)) return i; return st.rounds.length; };
+
+async function handle(el) {
+  const a = el.dataset.act, D0 = D();
+  if (a === 't-sign' || a === 't-sign-other') {
+    const day = el.dataset.day, s = el.dataset.s, pid = el.dataset.p ? +el.dataset.p : null;
+    const cur = tstatus(day, pid || D0.me.id), next = a === 't-sign' && cur === s ? '' : s;
+    await P.act('padel_training_signup', {p_day: day, p_player_id: pid, p_status: next}, next === 'ja' ? 'Du er tilmeldt' : next === 'nej' ? 'Afbud registreret' : 'Svar fjernet').catch(() => {});
+  }
+  else if (a === 't-court') { const day = el.dataset.day, c = el.dataset.c, on = el.getAttribute('aria-pressed') !== 'true';
+    await P.act('padel_training_court', {p_day: day, p_court: c, p_on: on}, on ? `Bane booket hos ${c === 'rantz' ? 'Rantz' : 'City'}` : 'Booking fjernet').catch(() => {}); }
+  else if (a === 't-del') {
+    if (!el.dataset.confirm) { el.dataset.confirm = 1; el.textContent = 'Tryk igen for at slette'; return; }
+    const id = +el.dataset.id; await P.act('padel_tournament_delete', {p_id: id}, 'Turneringen er slettet').then(() => { delete S.tcache[id]; location.hash = '#/traening/rangliste'; }).catch(() => {});
+  }
+  else if (a === 't-guest') await P.act('padel_player_admin', {p_player_id: +el.dataset.p, p_action: 'guest', p_value: el.dataset.v}, 'Gemt').catch(() => {});
+  else if (a === 't-move') await P.act('padel_player_admin', {p_player_id: +el.dataset.p, p_action: el.dataset.v, p_value: null}).catch(() => {});
+  else if (a === 't-rename') { S.editing = +el.dataset.p; P.render(true); setTimeout(() => { const i = document.querySelector('.inline-rename input'); if (i) { i.focus(); i.select(); } }, 20); }
+  else if (a === 't-delp') {
+    if (!el.dataset.confirm) { el.dataset.confirm = 1; el.textContent = 'Slet?'; el.classList.add('wide'); return; }
+    await P.act('padel_player_admin', {p_player_id: +el.dataset.p, p_action: 'delete', p_value: null}, 'Spilleren er slettet').catch(() => {});
+  }
+  else if (a === 't-present') { const id = +el.dataset.p, s = S.setup; s.present = s.present.includes(id) ? s.present.filter(x => x !== id) : s.present.concat(id); s.fixed = s.fixed.filter(f => s.present.includes(f[0]) && s.present.includes(f[1])); P.render(true); }
+  else if (a === 't-fix') { const x = +($('#fx-a') || {}).value, y = +($('#fx-b') || {}).value; if (!x || !y || x === y) { P.toast('Vælg to forskellige spillere', true); return; } S.setup.fixed.push([x, y]); S.showFix = true; P.render(true); }
+  else if (a === 't-unfix') { S.setup.fixed.splice(+el.dataset.i, 1); P.render(true); }
+  else if (a === 't-build') {
+    const s = S.setup, R = Math.max(1, Math.floor(s.total / s.len)), rk = ranking(), order = rk.map(r => r.id);
+    const ids = order.filter(id => s.present.includes(id));
+    const rankIdx = {}; ids.forEach((id, i) => rankIdx[id] = i);
+    const rp = {}; rk.forEach(r => rp[r.id] = Math.round(r.avg * 100) / 100);
+    el.disabled = true; el.textContent = 'Bygger…';
+    await new Promise(r => setTimeout(r, 30));
+    const rounds = bestBuild({ids, rankIdx, courts: s.courts, from: 0, total: R, format: s.format, fixed: s.fixed, prev: []});
+    const names = {}; ids.forEach(id => names[id] = pl(id).name);
+    const state = {v: 1, courts: s.courts, len: s.len, total: s.total, format: s.format, players: ids, rankIdx, rp, fixed: s.fixed, names, out: {}, rounds, cur: 0};
+    try {
+      const id = await P.rpc('padel_tournament_save', {p_token: P.token, p_id: null, p_day: s.day, p_state: state, p_results: null});
+      S.tcache[id] = {id, day: s.day, status: 'running', state}; S.setup = null; T.left = 0; T.running = false;
+      await P.load(true); location.hash = '#/traening/t/' + id;
+    } catch (e) { P.toast(e.message, true); el.disabled = false; el.textContent = 'Byg turnering'; }
+  }
+  else if (a === 't-res') { const t = curT(); if (!t) return; const m = t.state.rounds[t.state.cur].m[+el.dataset.m]; m.res = m.res === el.dataset.s ? null : el.dataset.s; persist(t); P.render(true); }
+  else if (a === 't-prev' || a === 't-next') { const t = curT(); if (!t) return; t.state.cur = Math.max(0, Math.min(t.state.rounds.length - 1, t.state.cur + (a === 't-next' ? 1 : -1))); S.sel = null; T.running = false; T.left = 0; clearTimeout(T.h); persist(t); P.render(); window.scrollTo({top: 0, behavior: 'smooth'}); }
+  else if (a === 't-goto') { const t = curT(); if (!t) return; t.state.cur = +el.dataset.r; persist(t); location.hash = '#/traening/t/' + t.id; }
+  else if (a === 't-racket') { S.sel = S.sel === +el.dataset.p ? null : +el.dataset.p; P.render(true); }
+  else if (a === 't-unsel') { S.sel = null; P.render(true); }
+  else if (a === 't-out' || a === 't-in' || a === 't-join') {
+    const t = curT(); if (!t) return; const st = t.state, id = +el.dataset.p; st.out = st.out || {};
+    if (a === 't-out') { const from = firstOpenRound(st); st.out[id] = from; }
+    else if (a === 't-in') delete st.out[id];
+    else { st.players.push(id); st.names[id] = pl(id).name; st.rankIdx[id] = Object.keys(st.rankIdx).length; const r = ranking().find(x => x.id === id); st.rp[id] = r ? Math.round(r.avg * 100) / 100 : 0; }
+    const from = firstOpenRound(st);
+    if (from < st.rounds.length) rebuildFrom(t, from);
+    S.sel = null; persist(t); P.toast(a === 't-out' ? `${nameOf(st, id)} er ude. Resten af runderne er lagt om.` : 'Runderne er lagt om'); P.render(true);
+  }
+  else if (a === 't-finish') {
+    const t = curT(); if (!t) return;
+    if (!el.dataset.confirm) { el.dataset.confirm = 1; el.textContent = 'Tryk igen for at gemme og afslutte'; return; }
+    const sd = standings(t.state).filter(s => s.played > 0);
+    if (!sd.length) { P.toast('Der er ingen kampe med resultat endnu', true); return; }
+    try {
+      await P.rpc('padel_tournament_save', {p_token: P.token, p_id: t.id, p_day: null, p_state: t.state, p_results: sd.map(s => ({p: s.id, pts: s.pts, w: s.w, d: s.d, l: s.l, b: s.b}))});
+      t.status = 'done'; T.running = false; clearTimeout(T.h); wake(false);
+      P.toast('Resultaterne er gemt'); await P.load(true); location.hash = `#/traening/t/${t.id}/overblik`;
+    } catch (e) { P.toast(e.message, true); }
+  }
+  else if (a === 't-timer') {
+    const t = curT(); if (!t) return;
+    if (T.running) { T.running = false; T.left = Math.max(0, (T.end - Date.now()) / 1000); clearTimeout(T.h); wake(false); }
+    else { if (!T.left) T.left = t.state.len * 60; T.end = Date.now() + T.left * 1000; T.running = true; wake(true); tick(); }
+    P.render(true);
+  }
+  else if (a === 't-treset') { const t = curT(); T.running = false; clearTimeout(T.h); T.left = t ? t.state.len * 60 : 0; wake(false); P.render(true); }
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act^="t-"]'); if (!el || el.disabled) return;
+  e.preventDefault(); handle(el);
+});
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-act^="t-"]')) { e.preventDefault(); handle(e.target); } });
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.dataset.tset && S.setup) {
+    const k = t.dataset.tset, v = t.value;
+    if (k === 'day') { S.setup.day = v; const yes = D().tsignups.filter(s => s.day === v && s.status === 'ja').map(s => s.player_id); if (yes.length) S.setup.present = yes.filter(id => D().P[id]); }
+    else if (k === 'format') S.setup.format = v;
+    else S.setup[k] = +v;
+    P.render(true); return;
+  }
+  if (t.dataset.tbook) { await P.act('padel_training_booker', {p_day: t.dataset.tbook, p_slot: +t.dataset.slot, p_player_id: t.value ? +t.value : null}, t.value ? `Bane booket af ${pl(+t.value).name}` : 'Booker fjernet').catch(() => {}); return; }
+  if (t.dataset.tother && t.value) { await P.act('padel_training_signup', {p_day: t.dataset.tother, p_player_id: +t.value, p_status: 'ja'}, `${pl(+t.value).name} er tilmeldt`).catch(() => {}); }
+});
+document.addEventListener('submit', async e => {
+  const f = e.target;
+  if (f.id === 't-addguest' || f.id === 't-addguest2') {
+    e.preventDefault(); e.stopImmediatePropagation();
+    const name = new FormData(f).get('name');
+    try { const id = await P.rpc('padel_add_guest', {p_token: P.token, p_name: name}); P.toast(`${name} er tilføjet som gæst`); if (f.id === 't-addguest2' && S.setup) S.setup.present.push(id); await P.load(true); } catch (err) { P.toast(err.message, true); }
+  } else if (f.dataset.tren) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    const id = +f.dataset.tren, name = new FormData(f).get('name'); S.editing = null;
+    await P.act('padel_player_admin', {p_player_id: id, p_action: 'rename', p_value: name}, 'Navnet er ændret').catch(() => {});
+  }
+}, true);
+
+window.Training = { view, keepScroll: false };
+if (location.hash.startsWith('#/traening')) P.render();
+})();

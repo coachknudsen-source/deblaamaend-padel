@@ -71,7 +71,7 @@ function toast(msg, err) {
 
 /* ---------------- selectors ---------------- */
 const isAdmin = () => !!(D && D.me.is_admin);
-const active = () => D.players.filter(p => p.active);
+const active = () => D.players.filter(p => p.active && !p.guest);
 const pl = id => D.P[id] || {id, name:'?'};
 const signups = mid => D.signups.filter(s => s.match_id === mid);
 const statusOf = (mid, pid) => (D.signups.find(s => s.match_id === mid && s.player_id === pid) || {}).status || '';
@@ -375,8 +375,8 @@ const notFound = () => `<div class="wrap view"><div class="empty section"><span 
 /* ---------------- nav + router ---------------- */
 function renderNav(h) {
   if (!D) { $('#nav').innerHTML = ''; return; }
-  const cur = h.startsWith('#/kamp/') ? '#/kampe' : h.startsWith('#/admin') ? '#/admin' : h;
-  const items = [['#/kampe','Program'],['#/oversigt','Overblik'],['turnering.html','Turnering']];
+  const cur = h.startsWith('#/kamp/') ? '#/kampe' : h.startsWith('#/admin') ? '#/admin' : h.startsWith('#/traening') ? '#/traening' : h;
+  const items = [['#/kampe','Program'],['#/traening','Træning'],['#/oversigt','Overblik']];
   if (isAdmin()) items.push(['#/admin','Admin']);
   $('#nav').innerHTML = items.map(([href, t]) => `<a href="${href}" ${cur === href ? 'aria-current="page"' : ''}>${t}</a>`).join('')
     + `<a class="me" href="#/profil" ${cur === '#/profil' ? 'aria-current="page"' : ''} aria-label="Din profil">${mono(D.me)}<span>${esc(D.me.name.split(' ')[0])}</span></a>`;
@@ -394,6 +394,7 @@ function render(quiet) {
   else {
     let m;
     if ((m = h.match(/^#\/kamp\/(\d+)$/))) { html = vKamp(+m[1]); const x = D.matches.find(y => y.id === +m[1]); if (x) title = `${x.opponent} — De Blå Mænd`; }
+    else if (h.startsWith('#/traening') && window.Training) { html = window.Training.view(h); title = 'Træning — De Blå Mænd'; }
     else if (h === '#/oversigt') { html = vOversigt(); title = 'Overblik — De Blå Mænd'; }
     else if (h === '#/profil') html = vProfil();
     else if (isAdmin() && h === '#/admin') html = vAdmin();
@@ -408,7 +409,7 @@ function render(quiet) {
 }
 
 /* ---------------- events ---------------- */
-window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/admin/hold/')) LU = null; render(); window.scrollTo({top:0}); $('#app').focus({preventScroll:true}); });
+window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/admin/hold/')) LU = null; render(); if (!(window.Training && window.Training.keepScroll)) window.scrollTo({top:0}); $('#app').focus({preventScroll:true}); });
 window.addEventListener('scroll', () => $('#head').classList.toggle('scrolled', scrollY > 8), {passive:true});
 
 async function handle(el, e) {
@@ -450,7 +451,7 @@ async function handle(el, e) {
 }
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
-  if (el) { e.preventDefault(); if (!el.disabled) handle(el, e); return; }
+  if (el) { if (el.dataset.act.startsWith('t-')) return; e.preventDefault(); if (!el.disabled) handle(el, e); return; }
   const row = e.target.closest('[data-go]');
   if (row && !e.target.closest('a,button,select,input')) location.hash = row.dataset.go;
 });
@@ -489,6 +490,11 @@ document.addEventListener('submit', async e => {
   } finally { if (btn && btn.isConnected) btn.disabled = false; }
 });
 
+window.PADEL = {
+  get D() { return D; }, get token() { return token; },
+  rpc, act, load, render, toast, esc, mono, person, plural, courtArt,
+  dt, today, daysTo, relDay, longDate, MON, MONL, WD, WDL, TONES, ini, isAdmin, pl, active
+};
 render();
 if (token) load().catch(e => toast(e.message, true));
 })();
