@@ -695,3 +695,28 @@ main{min-height:70vh;padding-bottom:var(--s9)}
   .pnav{margin-top:20px}
   .pnav .btn{height:50px}
 }
+
+/* Adgang pr. sport (admin) */
+.sport-tg{display:inline-flex;gap:2px;padding:3px;border-radius:var(--pill);background:var(--paper-2)}
+.sport-tg button{appearance:none;border:0;background:none;cursor:pointer;height:30px;padding:0 12px;border-radius:var(--pill);font:500 13px var(--sans);color:var(--mute)}
+.sport-tg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+
+/* ============ Badminton: eget farveunivers ============ */
+.sport-badminton{
+  --blue:#0E7A5A; --blue-ink:#095C43; --blue-wash:#E1F0E8;
+  --paper:#F3F4EE; --paper-2:#E8EBE2;
+  --court-deep:#0B3A2C;
+}
+.sport-badminton body{background:var(--paper)}
+.sport-badminton .next,.sport-badminton .ts-sum,.sport-badminton .clock{background:var(--court-deep)}
+.sport-badminton .seg input:checked+label,.sport-badminton .ts-chip.on,.sport-badminton .c2-draw[aria-pressed="true"]{background:var(--court-deep)}
+.sport-badminton .ts-chip.on .mono{color:var(--court-deep)}
+.sport-badminton .ts-opts input:checked+label .dot{box-shadow:inset 0 0 0 6px var(--court-deep)}
+.sport-badminton .btn-primary{--bg:var(--court-deep);--bd:var(--court-deep)}
+.sport-badminton .c2-win[aria-pressed="true"],.sport-badminton .pt.sel .pt-mono{color:var(--blue)}
+.sport-badminton .ts-go:hover{--bg:#F2C94C;--bd:#F2C94C}
+.sport-badminton .site-head .brand svg circle,.sport-badminton .brand-mark{fill:var(--blue)}
+@media (max-width:760px){
+  .nav{gap:0;padding:5px}
+  .nav a{font-size:12px;padding:10px 5px;min-width:0;white-space:nowrap;flex:1 1 auto}
+}

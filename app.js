@@ -71,7 +71,9 @@ function toast(msg, err) {
 
 /* ---------------- selectors ---------------- */
 const isAdmin = () => !!(D && D.me.is_admin);
-const active = () => D.players.filter(p => p.active && !p.guest);
+const sp = p => (p && p.sports) || ['padel'];
+const hasPadel = () => sp(D.me).includes('padel'), hasBad = () => sp(D.me).includes('badminton');
+const active = () => D.players.filter(p => p.active && !p.guest && sp(p).includes('padel'));
 const pl = id => D.P[id] || {id, name:'?'};
 const signups = mid => D.signups.filter(s => s.match_id === mid);
 const statusOf = (mid, pid) => (D.signups.find(s => s.match_id === mid && s.player_id === pid) || {}).status || '';
@@ -409,6 +411,7 @@ function vAdmin() {
       <section>
         <div class="section-head"><h2 class="h2">Truppen</h2><span class="mute small">${active().length} aktive</span></div>
         <ul class="list">${D.players.map(p => `<li style="${p.active ? '' : 'opacity:.5'}"><div class="grow" style="display:flex;align-items:center;gap:12px">${mono(p)}<div><b>${esc(p.name)}</b><span>${!p.active ? 'Inaktiv' : p.id === D.me.id ? 'Admin' : 'Spiller'}</span></div></div>
+          <span class="sport-tg" role="group" aria-label="Adgang for ${esc(p.name)}">${[['padel','Padel'],['badminton','Badminton']].map(([k, t]) => `<button type="button" aria-pressed="${sp(p).includes(k)}" data-act="sport" data-p="${p.id}" data-s="${k}">${t}</button>`).join('')}</span>
           ${p.id !== D.me.id ? `<button class="btn btn-sm" data-act="toggleactive" data-p="${p.id}" data-a="${p.active ? 0 : 1}">${p.active ? 'Deaktivér' : 'Aktivér'}</button>` : ''}</li>`).join('')}</ul>
         <form id="addpf" class="inline-form"><label class="sr" for="np">Ny spiller</label><input class="input" id="np" name="name" placeholder="Navn på ny spiller" maxlength="30" required><button class="btn btn-primary" style="height:48px">Tilføj</button></form>
       </section>
@@ -433,8 +436,9 @@ const notFound = () => `<div class="wrap view"><div class="empty section"><span 
 /* ---------------- nav + router ---------------- */
 function renderNav(h) {
   if (!D) { $('#nav').innerHTML = ''; return; }
-  const cur = h.startsWith('#/kamp/') || h === '#/kampe' ? '#/kampe' : !h.startsWith('#/') || h === '#/' ? '#/traening' : h.startsWith('#/kamp/') ? '#/kampe' : h.startsWith('#/admin') ? '#/admin' : h.startsWith('#/traening') ? '#/traening' : h;
-  const items = [['#/traening','Træning'],['#/kampe','Kampe'],['#/oversigt','Overblik']];
+  const cur = h.startsWith('#/badminton') ? '#/badminton' : h.startsWith('#/kamp/') || h === '#/kampe' ? '#/kampe' : !h.startsWith('#/') || h === '#/' ? '#/traening' : h.startsWith('#/kamp/') ? '#/kampe' : h.startsWith('#/admin') ? '#/admin' : h.startsWith('#/traening') ? '#/traening' : h;
+  const items = hasPadel() ? [['#/traening','Træning'],['#/kampe','Kampe'],['#/oversigt','Overblik']] : [];
+  if (hasBad()) items.push(['#/badminton','Badminton']);
   if (isAdmin()) items.push(['#/admin','Admin']);
   $('#nav').innerHTML = items.map(([href, t]) => `<a href="${href}" ${cur === href ? 'aria-current="page"' : ''}>${t}</a>`).join('')
     + `<a class="me" href="#/profil" ${cur === '#/profil' ? 'aria-current="page"' : ''} aria-label="Din profil">${mono(D.me)}<span>${esc(D.me.name.split(' ')[0])}</span></a>`;
@@ -449,9 +453,11 @@ function render(quiet) {
     if (!names) rpc('padel_player_names').then(n => { names = n; render(true); }).catch(e => toast(e.message, true));
   } else if (h === '#/login') { location.replace('#/traening'); return; }
   else if (!D) html = '<div class="wrap"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>';
+  else if (!hasPadel() && !h.startsWith('#/badminton') && h !== '#/profil') { location.replace('#/badminton'); return; }
   else {
     let m;
-    if ((m = h.match(/^#\/kamp\/(\d+)$/))) { html = vKamp(+m[1]); const x = D.matches.find(y => y.id === +m[1]); if (x) title = `${x.opponent} — De Blå Mænd`; }
+    if (h.startsWith('#/badminton') && hasBad() && window.Badminton) { html = window.Badminton.view(h); title = 'Badminton — De Blå Mænd'; }
+    else if ((m = h.match(/^#\/kamp\/(\d+)$/))) { html = vKamp(+m[1]); const x = D.matches.find(y => y.id === +m[1]); if (x) title = `${x.opponent} — De Blå Mænd`; }
     else if (h.startsWith('#/traening') && window.Training) { html = window.Training.view(h); title = 'Træning — De Blå Mænd'; }
     else if (h === '#/oversigt') { html = vOversigt(); title = 'Overblik — De Blå Mænd'; }
     else if (h === '#/profil') html = vProfil();
@@ -464,6 +470,7 @@ function render(quiet) {
     else html = '<div class="wrap"><div class="skel"></div><div class="skel"></div></div>';
   }
   document.title = title;
+  document.documentElement.classList.toggle('sport-badminton', !!D && (h.startsWith('#/badminton') || (!hasPadel() && h !== '#/profil')));
   renderNav(h);
   $('#app').innerHTML = html;
 }
@@ -513,6 +520,11 @@ async function handle(el, e) {
   else if (a === 'resetpw') {
     if (!el.dataset.confirm) { el.dataset.confirm = 1; el.textContent = 'Bekræft nulstilling'; return; }
     await act('padel_update_player', {p_player_id: +el.dataset.p, p_name: null, p_active: null, p_reset_password: true}, 'Koden er nulstillet. Spilleren vælger en ny ved næste login.').catch(() => {});
+  }
+  else if (a === 'sport') {
+    const p = pl(+el.dataset.p), k = el.dataset.s, cur = sp(p), next = cur.includes(k) ? cur.filter(x => x !== k) : cur.concat(k);
+    if (!next.length) { toast('En spiller skal have mindst én sport', true); return; }
+    await act('padel_player_sports', {p_player_id: p.id, p_sports: next}, `${p.name}: ${next.map(x => x === 'padel' ? 'Padel' : 'Badminton').join(' og ')}`).catch(() => {});
   }
   else if (a === 'toggleactive') await act('padel_update_player', {p_player_id: +el.dataset.p, p_name: null, p_active: el.dataset.a === '1', p_reset_password: false}, 'Gemt').catch(() => {});
   else if (a === 'logout') { try { await rpc('padel_logout', {p_token: token}); } catch (_) {} logoutLocal(); }

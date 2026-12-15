@@ -7,3 +7,8 @@
 --       padel_player_admin (rename/guest/delete/up/down; admin), padel_tournament_save, padel_tournament_get,
 --       padel_tournament_delete; padel_data returns tdays/tsignups/tbookers/tournaments/tresults.
 -- All tables: RLS on, no grants to anon/authenticated; access only through the SECURITY DEFINER functions.
+
+-- padel_badminton (15 dec 2026): padel_players.sports text[] (padel/badminton), padel_tournaments.sport,
+--   new RPCs padel_tournament_create(p_token,p_day,p_state,p_sport), padel_add_guest(p_token,p_name,p_sport),
+--   padel_player_sports(p_token,p_player_id,p_sports). padel_data filters by me.sports:
+--   matches only for padel; training days by weekday (monday = badminton); tournaments by sport.
