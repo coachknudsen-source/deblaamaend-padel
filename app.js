@@ -1,0 +1,493 @@
+/* De Blå Mænd — padel. Vanilla JS, no build step. */
+(() => {
+'use strict';
+const C = window.PADEL_CONFIG;
+const TK = 'dbm-padel-token';
+const $ = s => document.querySelector(s);
+
+/* ---------------- state ---------------- */
+let token = localStorage.getItem(TK);
+let D = null;          // server data
+let names = null;      // login names
+let loginSel = null;   // chosen player on login
+let LU = null;         // lineup editor state
+let lastRoute = null;
+
+/* ---------------- utils ---------------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MON = ['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
+const MONL = ['januar','februar','marts','april','maj','juni','juli','august','september','oktober','november','december'];
+const WD = ['søn','man','tir','ons','tor','fre','lør'];
+const WDL = ['søndag','mandag','tirsdag','onsdag','torsdag','fredag','lørdag'];
+const dt = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const today = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+const daysTo = s => Math.round((dt(s) - today()) / 864e5);
+const relDay = s => { const n = daysTo(s); return n === 0 ? 'i dag' : n === 1 ? 'i morgen' : n < 0 ? `for ${-n} dage siden` : n < 14 ? `om ${n} dage` : `om ${Math.round(n/7)} uger`; };
+const longDate = s => { const d = dt(s); return `${WDL[d.getDay()]} ${d.getDate()}. ${MONL[d.getMonth()]}`; };
+const STATUS = {ja:'Kan spille', maaske:'Måske', nej:'Kan ikke'};
+const STATUS_SHORT = {ja:'Kan', maaske:'Måske', nej:'Kan ikke'};
+const ini = n => { const w = String(n).trim().split(/\s+/); return (w[0][0] + (w[1] ? w[1][0] : (w[0][1] || ''))).toUpperCase(); };
+const TONES = ['#0E1525','#2440E6','#1F7A52','#9A6A12','#A83440','#5B4BC4','#0F7490','#6B7180'];
+const mono = (p, cls='') => p ? `<span class="mono ${cls}" style="--c:${TONES[p.id % TONES.length]}" aria-hidden="true">${esc(ini(p.name))}</span>` : '';
+const person = (p, extra='') => `<span class="person"${extra}>${mono(p)}<span>${esc(p.name)}</span></span>`;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+const courtArt = (stroke='#fff') => `<svg class="court-art" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" fill="none" stroke="${stroke}" stroke-width=".8" opacity=".5">
+  <rect x="20" y="20" width="360" height="160" rx="2"/><line x1="200" y1="14" x2="200" y2="186" stroke-dasharray="2 3"/>
+  <line x1="72" y1="20" x2="72" y2="180"/><line x1="328" y1="20" x2="328" y2="180"/><line x1="72" y1="100" x2="328" y2="100"/>
+  <circle cx="290" cy="64" r="7" fill="#D7F25A" stroke="none" opacity=".9"/></svg>`;
+
+/* ---------------- api ---------------- */
+async function rpc(fn, args = {}) {
+  const r = await fetch(`${C.url}/rest/v1/rpc/${fn}`, {
+    method: 'POST', headers: {'apikey': C.key, 'Content-Type': 'application/json'}, body: JSON.stringify(args)
+  });
+  const txt = await r.text();
+  let body = null; try { body = txt ? JSON.parse(txt) : null; } catch (_) {}
+  if (!r.ok) {
+    const msg = (body && body.message) || 'Noget gik galt. Prøv igen.';
+    if (msg === 'Ikke logget ind') logoutLocal();
+    throw new Error(msg);
+  }
+  return body;
+}
+async function act(fn, args, okMsg) {
+  try { const r = await rpc(fn, {p_token: token, ...args}); if (okMsg) toast(okMsg); await load(true); return r; }
+  catch (e) { toast(e.message, true); throw e; }
+}
+async function load(quiet) {
+  if (!token) return;
+  D = await rpc('padel_data', {p_token: token});
+  D.P = {}; D.players.forEach(p => D.P[p.id] = p);
+  render(quiet);
+}
+function logoutLocal() { token = null; D = null; localStorage.removeItem(TK); location.hash = '#/login'; render(); }
+
+function toast(msg, err) {
+  $('#toastmsg').textContent = msg;
+  const t = $('#toast'); t.classList.toggle('err', !!err); t.classList.add('show');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+/* ---------------- selectors ---------------- */
+const isAdmin = () => !!(D && D.me.is_admin);
+const active = () => D.players.filter(p => p.active);
+const pl = id => D.P[id] || {id, name:'?'};
+const signups = mid => D.signups.filter(s => s.match_id === mid);
+const statusOf = (mid, pid) => (D.signups.find(s => s.match_id === mid && s.player_id === pid) || {}).status || '';
+const mine = mid => statusOf(mid, D.me.id);
+const lineup = mid => D.lineups.filter(l => l.match_id === mid);
+const isPast = m => daysTo(m.date) < 0;
+const upcoming = () => D.matches.filter(m => !isPast(m));
+const tally = mid => { const s = signups(mid).filter(x => D.P[x.player_id]?.active), c = k => s.filter(x => x.status === k).length;
+  return {ja:c('ja'), maaske:c('maaske'), nej:c('nej'), none: active().length - s.length}; };
+const inLineup = (m, pid) => m.published && lineup(m.id).some(l => l.player_id === pid);
+function gamesOf(m, pid) {
+  if (!m.published) return [];
+  const L = lineup(m.id);
+  return L.filter(l => l.player_id === pid).sort((a,b) => a.round - b.round).map(l => {
+    const mate = L.find(x => x.round === l.round && x.dbl === l.dbl && x.slot !== l.slot);
+    return {round:l.round, dbl:l.dbl, mate: mate ? pl(mate.player_id).name : '—'};
+  });
+}
+
+/* ---------------- components ---------------- */
+const rsvp = (m, size='') => { const s = mine(m.id);
+  return `<div class="rsvp ${size}" role="group" aria-label="Din tilmelding til ${esc(m.opponent)}">${['ja','maaske','nej'].map(k =>
+    `<button type="button" class="${k}" aria-pressed="${s===k}" data-act="signup" data-m="${m.id}" data-s="${k}"><span class="pip"></span>${STATUS_SHORT[k]}</button>`).join('')}</div>`; };
+
+const tallyBar = m => { const t = tally(m.id), n = active().length || 1;
+  return `<div class="bar" aria-hidden="true"><i style="width:${t.ja/n*100}%;background:var(--yes)"></i><i style="width:${t.maaske/n*100}%;background:#D6A64A"></i><i style="width:${t.nej/n*100}%;background:#D9A1A8"></i></div>
+  <div class="tally"><span class="c-yes"><b>${t.ja}</b> kan</span><span class="c-maybe"><b>${t.maaske}</b> måske</span><span class="c-none"><b>${t.none}</b> mangler</span></div>`; };
+
+const youLine = m => { const g = gamesOf(m, D.me.id);
+  if (g.length) return `<div class="fx-you"><span class="ballmark"></span>Du spiller ${g.map(x => `${x.dbl}. double i runde ${x.round} med ${esc(x.mate)}`).join(' og ')}</div>`;
+  if (m.published && !isPast(m) && mine(m.id) === 'ja') return `<div class="fx-you mute">Du er reserve til denne kamp</div>`;
+  return ''; };
+
+const fixture = m => { const d = dt(m.date), past = isPast(m);
+  return `<li class="fx ${past?'past':''}" data-go="#/kamp/${m.id}">
+    <div class="fx-date num"><span class="d">${d.getDate()}</span><span class="mw"><span>${MON[d.getMonth()]}</span><span>${WD[d.getDay()]}</span></span></div>
+    <div class="fx-main">
+      <div class="fx-title"><a href="#/kamp/${m.id}" class="link">${esc(m.opponent)}</a>${m.result ? `<span class="badge badge-ink num">${esc(m.result)}</span>` : m.published ? '<span class="badge badge-blue">Hold sat</span>' : ''}</div>
+      <div class="fx-meta"><span>${m.home ? 'Hjemme' : 'Ude'}</span>${m.time ? `<i>·</i><span class="num">${esc(m.time)}</span>` : ''}${m.location ? `<i>·</i><span>${esc(m.location)}</span>` : ''}${!past ? `<i>·</i><span>${relDay(m.date)}</span>` : ''}</div>
+      ${youLine(m)}
+    </div>
+    <div class="fx-side">${past ? '' : rsvp(m)}${past ? '' : tallyBar(m)}</div>
+  </li>`; };
+
+const courtRow = (m, round, dbl, draft) => { const L = lineup(m.id);
+  const slot = s => { const x = L.find(l => l.round === round && l.dbl === dbl && l.slot === s);
+    if (!x) return '<div class="slot empty">Ikke sat</div>';
+    const me = x.player_id === D.me.id; return `<div class="slot ${me?'me':''}"><span>${esc(pl(x.player_id).name)}</span></div>`; };
+  return `<div class="court ${draft?'draft':''}"><div class="no">${dbl}</div>${slot(1)}${slot(2)}</div>`; };
+
+const lineupView = (m, draft) => `<div class="lineup">${[1,2].map(r => `<div>
+  <div class="round-title"><span class="serif">Runde ${r}</span></div>
+  ${[1,2,3].map(d => courtRow(m, r, d, draft)).join('')}</div>`).join('')}</div>`;
+
+/* ---------------- views ---------------- */
+function vLogin() {
+  const sel = names && names.find(n => n.id === loginSel);
+  return `<section class="login">
+    <div class="login-art">${courtArt()}
+      <div><div class="eyebrow" style="color:#8A93A8">Padel · Holdturnering</div>
+      <h1 class="display" style="margin-top:20px">De Blå<br><span class="serif">Mænd.</span></h1>
+      <p>Sæsonens kampe, din tilmelding og holdets opstilling. Samlet ét sted.</p></div>
+      <div class="foot">6 spillere · 2 runder · 3 doubler</div>
+    </div>
+    <div class="login-form">
+      <div class="eyebrow">Log ind</div>
+      <h2 class="h1" style="margin-top:12px">Hvem er du?</h2>
+      ${names ? `<ul class="names">${names.map(n => `<li><button type="button" aria-pressed="${n.id===loginSel}" data-act="pick" data-id="${n.id}">${mono(n)}<span>${esc(n.name)}</span>${n.has_password ? '' : '<span class="new">Ny</span>'}</button></li>`).join('')}</ul>`
+        : '<div class="skel" style="margin-top:24px"></div>'}
+      ${sel ? `<form id="loginf" class="pw-step" autocomplete="on">
+        <input type="text" name="username" value="${esc(sel.name)}" autocomplete="username" hidden>
+        <div class="field"><label for="pw">${sel.has_password ? `Adgangskode for ${esc(sel.name)}` : `Vælg din adgangskode, ${esc(sel.name)}`}</label>
+          <input class="input" type="password" id="pw" required minlength="4" autocomplete="${sel.has_password?'current-password':'new-password'}">
+          ${sel.has_password ? '' : '<span class="hint">Mindst 4 tegn. Første gang du logger ind, bliver koden din.</span>'}</div>
+        ${sel.has_password ? '' : `<div class="field"><label for="pw2">Gentag adgangskode</label><input class="input" type="password" id="pw2" required minlength="4" autocomplete="new-password"></div>`}
+        <button class="btn btn-primary btn-lg" style="width:100%">Log ind <span class="arrow">→</span></button>
+        ${sel.has_password ? '<p class="small mute" style="margin-top:14px">Glemt koden? Bed Henrik K om at nulstille den.</p>' : ''}
+      </form>` : ''}
+    </div></section>`;
+}
+
+function vKampe() {
+  const up = upcoming(), past = D.matches.filter(isPast).reverse(), next = up[0];
+  const missing = up.filter(m => !mine(m.id)).length;
+  const myCount = D.matches.filter(m => inLineup(m, D.me.id)).length;
+  const first = D.me.name.split(' ')[0];
+  return `<div class="wrap view">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Hej ${esc(first)}</div>
+        <h1 class="display" style="margin-top:18px">Sæsonens<br><span class="serif">kampe.</span></h1>
+      </div>
+      <div class="hero-meta">
+      ${next ? `<div class="next">${courtArt()}
+          <div class="eyebrow">Næste kamp · <span class="count">${relDay(next.date)}</span></div>
+          <h2>${esc(next.opponent)}</h2>
+          <p>${longDate(next.date)}${next.time ? ' kl. ' + esc(next.time) : ''}${next.location ? ' · ' + esc(next.location) : ''}</p>
+          <div class="row-end">${rsvp(next)}<a class="more" href="#/kamp/${next.id}">Se kampen →</a></div>
+        </div>` : `<p class="lead">${isAdmin() ? 'Der er ingen kommende kampe. Opret sæsonens første kamp, så kan spillerne melde sig til.' : 'Der er ingen kommende kampe endnu. De dukker op her, så snart de er oprettet.'}</p>`}
+      </div>
+    </section>
+    <div class="stats">
+      <div class="stat"><b class="num">${up.length}</b><span>kommende kampe</span></div>
+      <div class="stat"><b class="num ${missing?'alert':''}">${missing}</b><span>${missing ? 'mangler dit svar' : 'du har svaret på alt'}</span></div>
+      <div class="stat"><b class="num">${myCount}</b><span>gange på holdet</span></div>
+    </div>
+    <section class="section">
+      <div class="section-head"><h2 class="h2">Program</h2>${isAdmin() ? '<a class="btn btn-blue btn-sm" href="#/admin/ny">Opret kamp</a>' : ''}</div>
+      ${up.length ? `<ol class="fixtures">${up.map(fixture).join('')}</ol>` : `<div class="empty"><span class="serif">Intet på programmet endnu</span>${isAdmin() ? '<a class="btn btn-primary" style="margin-top:16px" href="#/admin/ny">Opret første kamp</a>' : 'Kampene dukker op her.'}</div>`}
+    </section>
+    ${past.length ? `<section class="section"><div class="section-head"><h2 class="h2">Spillet</h2><span class="mute small">${plural(past.length,'kamp','kampe')}</span></div><ol class="fixtures">${past.map(fixture).join('')}</ol></section>` : ''}
+  </div>`;
+}
+
+function vKamp(id) {
+  const m = D.matches.find(x => x.id === id);
+  if (!m) return notFound();
+  const past = isPast(m), hasL = lineup(m.id).length > 0;
+  const grp = k => active().filter(p => statusOf(m.id, p.id) === k);
+  const none = active().filter(p => !statusOf(m.id, p.id));
+  const ppl = arr => arr.length ? `<div class="people">${arr.map(p => isAdmin()
+      ? `<span class="person tap" role="button" tabindex="0" data-act="adminsig" data-p="${p.id}" data-m="${m.id}" title="Skift svar for ${esc(p.name)}">${mono(p)}<span>${esc(p.name)}</span></span>`
+      : person(p)).join('')}</div>` : '<span class="mute small">—</span>';
+  return `<div class="wrap view">
+    <a class="back" href="#/kampe">← Program</a>
+    <section class="match-head">
+      <div>
+        <div class="eyebrow">${m.home ? 'Hjemmekamp' : 'Udekamp'} · ${past ? 'Spillet' : relDay(m.date)}</div>
+        <h1 class="display" style="margin-top:14px">${esc(m.opponent)}</h1>
+      </div>
+      ${isAdmin() ? `<div class="actions"><a class="btn btn-sm" href="#/admin/kamp/${m.id}">Redigér</a><a class="btn btn-blue btn-sm" href="#/admin/hold/${m.id}">${hasL ? 'Ret opstilling' : 'Sæt hold'}</a></div>` : ''}
+    </section>
+    <div class="match-facts">
+      <div class="fact"><span class="eyebrow">Dato</span><b>${longDate(m.date)}</b></div>
+      ${m.time ? `<div class="fact"><span class="eyebrow">Tid</span><b class="num">${esc(m.time)}</b></div>` : ''}
+      ${m.location ? `<div class="fact"><span class="eyebrow">Sted</span><b>${esc(m.location)}</b></div>` : ''}
+      ${m.result ? `<div class="fact"><span class="eyebrow">Resultat</span><b class="num">${esc(m.result)}</b></div>` : ''}
+      ${past ? '' : `<div class="fact" style="margin-left:auto"><span class="eyebrow">Din tilmelding</span>${rsvp(m,'rsvp-lg')}</div>`}
+    </div>
+    ${m.note ? `<p class="note">“${esc(m.note)}”</p>` : ''}
+
+    <section class="section">
+      <div class="section-head"><h2 class="h2">Holdet</h2>${m.published ? '<span class="badge badge-blue">Offentliggjort</span>' : hasL && isAdmin() ? '<span class="badge">Kladde · kun du kan se den</span>' : ''}</div>
+      <div style="margin-top:24px">${hasL && (m.published || isAdmin()) ? lineupView(m, !m.published) + youLine(m)
+        : `<div class="empty"><span class="serif">Holdet er ikke sat endnu</span>${isAdmin() ? `<a class="btn btn-primary" style="margin-top:16px" href="#/admin/hold/${m.id}">Sæt holdet</a>` : 'Du får det at se her, når det er klar.'}</div>`}</div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2 class="h2">Tilmeldinger</h2>${isAdmin() ? '<span class="mute small">Tryk på en spiller for at ændre svaret</span>' : ''}</div>
+      <div class="groups">
+        <div class="group"><h4><span class="pip c-yes"></span>Kan spille <span class="n">${grp('ja').length}</span></h4>${ppl(grp('ja'))}</div>
+        <div class="group"><h4><span class="pip c-maybe"></span>Måske <span class="n">${grp('maaske').length}</span></h4>${ppl(grp('maaske'))}</div>
+        <div class="group"><h4><span class="pip c-no"></span>Kan ikke <span class="n">${grp('nej').length}</span></h4>${ppl(grp('nej'))}</div>
+        <div class="group"><h4><span class="pip c-none"></span>Mangler svar <span class="n">${none.length}</span></h4>${ppl(none)}</div>
+      </div>
+    </section>
+  </div>`;
+}
+
+function vOversigt() {
+  const ms = D.matches, ps = active();
+  if (!ms.length) return `<div class="wrap view"><section class="hero"><div><div class="eyebrow">Overblik</div><h1 class="display" style="margin-top:18px">Sæsonen<br><span class="serif">samlet.</span></h1></div></section><div class="empty section"><span class="serif">Ingen kampe endnu</span></div></div>`;
+  const sym = {ja:'✓', maaske:'?', nej:'–'};
+  const label = {ja:'kan', maaske:'måske', nej:'kan ikke'};
+  const rows = ps.map(p => {
+    let n = 0;
+    const cells = ms.map(m => {
+      if (inLineup(m, p.id)) { n++; return `<td><span class="cell cell-play" title="På holdet"><span class="sr">på holdet</span></span></td>`; }
+      const s = statusOf(m.id, p.id);
+      return `<td>${s ? `<span class="cell cell-${s}" title="${label[s]}">${sym[s]}</span>` : '<span class="sr">intet svar</span>'}</td>`;
+    }).join('');
+    return `<tr><td>${person(p)}</td>${cells}<td class="tot">${n}</td></tr>`;
+  }).join('');
+  const head = ms.map(m => { const d = dt(m.date); return `<th scope="col"><a href="#/kamp/${m.id}"><b class="num">${d.getDate()}. ${MON[d.getMonth()]}</b>${esc(m.opponent.length > 12 ? m.opponent.slice(0,11)+'…' : m.opponent)}</a></th>`; }).join('');
+  const pub = ms.filter(m => m.published);
+  return `<div class="wrap view">
+    <section class="hero"><div><div class="eyebrow">Overblik</div><h1 class="display" style="margin-top:18px">Sæsonen<br><span class="serif">samlet.</span></h1></div>
+      <p class="lead">Hvem kan hvornår, og hvem der faktisk er sat på holdet. Tallet til højre er antal kampe på holdet i sæsonen.</p></section>
+    <section class="section">
+      <div class="section-head"><h2 class="h2">Tilmeldinger og hold</h2></div>
+      <div class="legend"><span><span class="cell cell-play"></span>På holdet</span><span><span class="cell cell-ja">✓</span>Kan</span><span><span class="cell cell-maaske">?</span>Måske</span><span><span class="cell cell-nej">–</span>Kan ikke</span></div>
+      <div class="matrix-wrap"><table class="matrix"><thead><tr><th scope="col">Spiller</th>${head}<th scope="col">Kampe</th></tr></thead><tbody>${rows}</tbody></table></div>
+    </section>
+    <section class="section">
+      <div class="section-head"><h2 class="h2">Hvem spiller hvad</h2></div>
+      ${pub.length ? `<ul class="squad">${pub.map(m => { const ids = [...new Set(lineup(m.id).map(l => l.player_id))];
+        return `<li><a class="when" href="#/kamp/${m.id}"><b>${esc(m.opponent)}</b><span>${longDate(m.date)}</span></a><div class="people">${ids.map(i => person(pl(i))).join('')}</div></li>`; }).join('')}</ul>`
+        : '<div class="empty"><span class="serif">Ingen hold er sat endnu</span></div>'}
+    </section>
+  </div>`;
+}
+
+function vMatchForm(id) {
+  const m = id ? D.matches.find(x => x.id === id) : {home: true};
+  if (!m) return notFound();
+  return `<div class="wrap view">
+    <a class="back" href="${id ? '#/kamp/' + id : '#/admin'}">← Tilbage</a>
+    <section class="hero" style="grid-template-columns:1fr"><div><div class="eyebrow">Admin</div><h1 class="h1" style="margin-top:14px">${id ? 'Redigér kamp' : 'Ny kamp'}</h1></div></section>
+    <form id="matchf" class="form section" style="margin-top:40px">
+      <div class="field"><label for="f-opp">Modstander</label><input class="input" id="f-opp" name="opponent" required maxlength="60" value="${esc(m.opponent||'')}" placeholder="Fx Padel Club Nord 2"></div>
+      <div class="fields-2">
+        <div class="field"><label for="f-date">Dato</label><input class="input" type="date" id="f-date" name="date" required value="${esc(m.date||'')}"></div>
+        <div class="field"><label for="f-time">Tidspunkt</label><input class="input" type="time" id="f-time" name="time" value="${esc(m.time||'')}"></div>
+      </div>
+      <div class="fields-2">
+        <div class="field"><label for="f-loc">Sted</label><input class="input" id="f-loc" name="location" maxlength="80" value="${esc(m.location||'')}" placeholder="Fx Padelhuset, bane 3-5"></div>
+        <div class="field"><span style="font-size:13px;font-weight:600;color:var(--ink-2)">Hjemme eller ude</span>
+          <div class="toggle" role="radiogroup"><input type="radio" id="h1" name="home" value="true" ${m.home?'checked':''}><label for="h1">Hjemme</label><input type="radio" id="h0" name="home" value="false" ${!m.home?'checked':''}><label for="h0">Ude</label></div></div>
+      </div>
+      <div class="field"><label for="f-note">Besked til holdet</label><textarea class="textarea" id="f-note" name="note" maxlength="300" placeholder="Valgfri. Fx mødetid eller parkering.">${esc(m.note||'')}</textarea></div>
+      ${id ? `<div class="field" style="max-width:200px"><label for="f-res">Resultat</label><input class="input num" id="f-res" name="result" maxlength="20" value="${esc(m.result||'')}" placeholder="Fx 4–2"><span class="hint">Udfyldes efter kampen.</span></div>` : ''}
+      <div class="actions" style="margin-top:8px"><button class="btn btn-primary btn-lg">${id ? 'Gem ændringer' : 'Opret kamp'}</button>${id ? `<button type="button" class="btn btn-ghost btn-danger" data-act="delmatch" data-m="${id}">Slet kamp</button>` : ''}</div>
+    </form>
+  </div>`;
+}
+
+/* lineup editor */
+function initLU(m) { LU = {mid: m.id, slots: {}}; lineup(m.id).forEach(l => LU.slots[`${l.round}-${l.dbl}-${l.slot}`] = l.player_id); }
+function checkLU(m) {
+  const cnt = {}, per = {1:{}, 2:{}}, out = [];
+  Object.entries(LU.slots).forEach(([k, v]) => { if (!v) return; cnt[v] = (cnt[v]||0) + 1; per[k[0]][v] = (per[k[0]][v]||0) + 1; });
+  const ids = Object.keys(cnt).map(Number), filled = Object.values(LU.slots).filter(Boolean).length;
+  out.push(filled === 12 ? ['ok','Alle 12 pladser er udfyldt'] : ['bad', `${filled} af 12 pladser er udfyldt`]);
+  out.push(ids.length === 6 ? ['ok','6 forskellige spillere'] : ['bad', `${ids.length} forskellige spillere — der skal bruges 6`]);
+  const wrong = ids.filter(i => cnt[i] !== 2);
+  out.push(wrong.length ? ['bad', 'Skal spille præcis 2 kampe: ' + wrong.map(i => `${pl(i).name} (${cnt[i]})`).join(', ')] : ids.length ? ['ok','Alle spiller præcis 2 kampe'] : null);
+  for (let i = out.length - 1; i >= 0; i--) if (!out[i]) out.splice(i, 1);
+  const dup = new Set();
+  [1,2].forEach(r => Object.keys(per[r]).forEach(i => { if (per[r][i] > 1) { dup.add(+i); out.push(['bad', `${pl(+i).name} står to gange i runde ${r}`]); } }));
+  const notYes = ids.filter(i => statusOf(m.id, i) !== 'ja');
+  if (notYes.length) out.push(['warn', 'Har ikke meldt "kan spille": ' + notYes.map(i => pl(i).name).join(', ')]);
+  return {out, valid: !out.some(o => o[0] === 'bad'), cnt, dup};
+}
+function vLineup(id) {
+  const m = D.matches.find(x => x.id === id);
+  if (!m) return notFound();
+  if (!LU || LU.mid !== id) initLU(m);
+  const rank = {ja:0, maaske:1, '':2, nej:3}, mark = {ja:'✓ ', maaske:'? ', nej:'✕ ', '':''};
+  const ps = active().slice().sort((a,b) => rank[statusOf(id,a.id)] - rank[statusOf(id,b.id)] || a.name.localeCompare(b.name, 'da'));
+  const {out, valid, cnt, dup} = checkLU(m);
+  const sel = (r, d, s) => { const k = `${r}-${d}-${s}`, v = LU.slots[k], st = v ? statusOf(id, v) : 'ja';
+    const cls = v && (dup.has(v) || cnt[v] > 2) ? 'bad' : v && st !== 'ja' ? 'warn' : '';
+    return `<div class="slot"><select data-slot="${k}" class="${cls}" aria-label="Runde ${r}, ${d}. double, spiller ${s}"><option value="">Vælg spiller</option>${ps.map(p => `<option value="${p.id}" ${v===p.id?'selected':''}>${mark[statusOf(id,p.id)]}${esc(p.name)}</option>`).join('')}</select></div>`; };
+  const yes = active().filter(p => statusOf(id, p.id) === 'ja');
+  return `<div class="wrap view">
+    <a class="back" href="#/kamp/${id}">← ${esc(m.opponent)}</a>
+    <section class="match-head"><div><div class="eyebrow">Holdopstilling · ${longDate(m.date)}</div><h1 class="h1" style="margin-top:14px">${esc(m.opponent)}</h1></div>
+</section>
+    <div class="match-facts" style="display:block">
+      <span class="eyebrow">Har meldt "kan spille" (${yes.length})${yes.length ? ' · tryk for at sætte på næste ledige plads' : ''}</span>
+      <div class="pool">${yes.length ? yes.map(p => `<button type="button" data-act="lu-add" data-p="${p.id}" class="chip ${cnt[p.id]===2?'full':cnt[p.id]>2?'over':''}" aria-label="Sæt ${esc(p.name)} på næste ledige plads">${mono(p)}${esc(p.name)} <span class="k">${cnt[p.id]||0}/2</span></button>`).join('') : '<span class="mute small">Ingen endnu. Du kan stadig vælge alle spillere i listerne.</span>'}</div>
+    </div>
+    <section class="section" style="margin-top:48px">
+      <div class="lineup">${[1,2].map(r => `<div><div class="round-title"><span class="serif">Runde ${r}</span></div>${[1,2,3].map(d => `<div class="court edit"><div class="no">${d}</div>${sel(r,d,1)}${sel(r,d,2)}</div>`).join('')}</div>`).join('')}</div>
+      <ul class="checks" aria-live="polite">${out.map(([t, s]) => `<li class="${t}"><span class="ico">${t==='ok'?'✓':t==='bad'?'!':'?'}</span><span>${esc(s)}</span></li>`).join('')}</ul>
+      <div class="actions lu-actions">
+        <button class="btn btn-blue btn-lg" data-act="lu-save" data-pub="1" ${valid ? '' : 'disabled'}>Offentliggør holdet <span class="arrow">→</span></button>
+        <button class="btn btn-lg" data-act="lu-save" data-pub="0">Gem som kladde</button>
+        <button class="btn btn-lg btn-ghost" data-act="lu-clear">Ryd alle pladser</button>
+      </div>
+      <p class="small mute" style="margin-top:14px">${m.published ? 'Holdet er synligt for spillerne. Gemmer du som kladde, bliver det skjult igen.' : 'En kladde kan kun ses af dig.'}</p>
+    </section>
+  </div>`;
+}
+
+function vAdmin() {
+  return `<div class="wrap view">
+    <section class="hero" style="grid-template-columns:1fr"><div><div class="eyebrow">Admin</div><h1 class="display" style="margin-top:18px">Styr<br><span class="serif">sæsonen.</span></h1></div></section>
+    <div class="admin-grid section">
+      <section>
+        <div class="section-head"><h2 class="h2">Kampe</h2><a class="btn btn-blue btn-sm" href="#/admin/ny">Opret kamp</a></div>
+        ${D.matches.length ? `<ul class="list">${D.matches.map(m => `<li><div class="grow"><b>${esc(m.opponent)}</b><span>${longDate(m.date)} · ${m.published ? 'Hold offentliggjort' : lineup(m.id).length ? 'Kladde' : 'Intet hold'} · ${tally(m.id).ja} kan</span></div>
+          <a class="btn btn-sm" href="#/admin/kamp/${m.id}">Redigér</a><a class="btn btn-sm" href="#/admin/hold/${m.id}">Hold</a></li>`).join('')}</ul>`
+          : '<div class="empty"><span class="serif">Ingen kampe endnu</span></div>'}
+      </section>
+      <section>
+        <div class="section-head"><h2 class="h2">Truppen</h2><span class="mute small">${active().length} aktive</span></div>
+        <ul class="list">${D.players.map(p => `<li style="${p.active ? '' : 'opacity:.5'}"><div class="grow" style="display:flex;align-items:center;gap:12px">${mono(p)}<div><b>${esc(p.name)}</b><span>${!p.active ? 'Inaktiv' : p.has_password ? 'Har logget ind' : 'Har ikke logget ind endnu'}</span></div></div>
+          ${p.id !== D.me.id && p.has_password ? `<button class="btn btn-sm btn-ghost" data-act="resetpw" data-p="${p.id}">Nulstil kode</button>` : ''}
+          ${p.id !== D.me.id ? `<button class="btn btn-sm" data-act="toggleactive" data-p="${p.id}" data-a="${p.active ? 0 : 1}">${p.active ? 'Deaktivér' : 'Aktivér'}</button>` : ''}</li>`).join('')}</ul>
+        <form id="addpf" class="inline-form"><label class="sr" for="np">Ny spiller</label><input class="input" id="np" name="name" placeholder="Navn på ny spiller" maxlength="30" required><button class="btn btn-primary" style="height:48px">Tilføj</button></form>
+      </section>
+    </div>
+  </div>`;
+}
+
+function vProfil() {
+  return `<div class="wrap view">
+    <section class="hero" style="grid-template-columns:1fr"><div><div class="eyebrow">Din profil</div><h1 class="display" style="margin-top:18px">${esc(D.me.name.split(' ')[0])}<span class="serif">.</span></h1></div></section>
+    <form id="pwf" class="form section" style="margin-top:48px">
+      <div class="section-head" style="margin-bottom:24px"><h2 class="h2">Skift adgangskode</h2></div>
+      <input type="text" name="username" value="${esc(D.me.name)}" autocomplete="username" hidden>
+      <div class="field"><label for="po">Nuværende adgangskode</label><input class="input" type="password" id="po" name="old" required autocomplete="current-password"></div>
+      <div class="field"><label for="pn">Ny adgangskode</label><input class="input" type="password" id="pn" name="new" required minlength="4" autocomplete="new-password"><span class="hint">Mindst 4 tegn.</span></div>
+      <div class="actions"><button class="btn btn-primary btn-lg">Gem ny kode</button><button type="button" class="btn btn-lg btn-ghost" data-act="logout">Log ud</button></div>
+    </form>
+  </div>`;
+}
+const notFound = () => `<div class="wrap view"><div class="empty section"><span class="serif">Siden findes ikke</span><a class="link" href="#/kampe">Til programmet</a></div></div>`;
+
+/* ---------------- nav + router ---------------- */
+function renderNav(h) {
+  if (!D) { $('#nav').innerHTML = ''; return; }
+  const cur = h.startsWith('#/kamp/') ? '#/kampe' : h.startsWith('#/admin') ? '#/admin' : h;
+  const items = [['#/kampe','Program'],['#/oversigt','Overblik'],['turnering.html','Turnering']];
+  if (isAdmin()) items.push(['#/admin','Admin']);
+  $('#nav').innerHTML = items.map(([href, t]) => `<a href="${href}" ${cur === href ? 'aria-current="page"' : ''}>${t}</a>`).join('')
+    + `<a class="me" href="#/profil" ${cur === '#/profil' ? 'aria-current="page"' : ''} aria-label="Din profil">${mono(D.me)}<span>${esc(D.me.name.split(' ')[0])}</span></a>`;
+}
+function render(quiet) {
+  const h = location.hash || '#/kampe';
+  const routeChanged = h !== lastRoute; lastRoute = h;
+  document.body.classList.toggle('no-anim', !!quiet && !routeChanged);
+  let html, title = 'De Blå Mænd — Padel';
+  if (!token) {
+    html = vLogin(); title = 'Log ind — De Blå Mænd';
+    if (!names) rpc('padel_player_names').then(n => { names = n; render(true); }).catch(e => toast(e.message, true));
+  } else if (h === '#/login') { location.replace('#/kampe'); return; }
+  else if (!D) html = '<div class="wrap"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>';
+  else {
+    let m;
+    if ((m = h.match(/^#\/kamp\/(\d+)$/))) { html = vKamp(+m[1]); const x = D.matches.find(y => y.id === +m[1]); if (x) title = `${x.opponent} — De Blå Mænd`; }
+    else if (h === '#/oversigt') { html = vOversigt(); title = 'Overblik — De Blå Mænd'; }
+    else if (h === '#/profil') html = vProfil();
+    else if (isAdmin() && h === '#/admin') html = vAdmin();
+    else if (isAdmin() && h === '#/admin/ny') html = vMatchForm(null);
+    else if (isAdmin() && (m = h.match(/^#\/admin\/kamp\/(\d+)$/))) html = vMatchForm(+m[1]);
+    else if (isAdmin() && (m = h.match(/^#\/admin\/hold\/(\d+)$/))) html = vLineup(+m[1]);
+    else html = vKampe();
+  }
+  document.title = title;
+  renderNav(h);
+  $('#app').innerHTML = html;
+}
+
+/* ---------------- events ---------------- */
+window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/admin/hold/')) LU = null; render(); window.scrollTo({top:0}); $('#app').focus({preventScroll:true}); });
+window.addEventListener('scroll', () => $('#head').classList.toggle('scrolled', scrollY > 8), {passive:true});
+
+async function handle(el, e) {
+  const a = el.dataset.act;
+  if (a === 'pick') { loginSel = +el.dataset.id; render(true); setTimeout(() => { const p = $('#pw'); if (p) { p.focus(); p.scrollIntoView({block:'center', behavior:'smooth'}); } }, 30); }
+  else if (a === 'signup') {
+    const mid = +el.dataset.m, s = el.dataset.s, cur = mine(mid);
+    await act('padel_set_signup', {p_match_id: mid, p_status: cur === s ? '' : s}, cur === s ? 'Dit svar er fjernet' : `Gemt · ${STATUS[s]}`).catch(() => {});
+  }
+  else if (a === 'adminsig') {
+    const mid = +el.dataset.m, pid = +el.dataset.p, next = {'':'ja', ja:'maaske', maaske:'nej', nej:''}[statusOf(mid, pid)];
+    await act('padel_admin_signup', {p_match_id: mid, p_player_id: pid, p_status: next}, `${pl(pid).name} · ${next ? STATUS[next] : 'intet svar'}`).catch(() => {});
+  }
+  else if (a === 'delmatch') {
+    if (!el.dataset.confirm) { el.dataset.confirm = 1; el.textContent = 'Tryk igen for at slette'; return; }
+    await act('padel_delete_match', {p_match_id: +el.dataset.m}, 'Kampen er slettet').then(() => location.hash = '#/admin').catch(() => {});
+  }
+  else if (a === 'lu-save') {
+    const slots = Object.entries(LU.slots).filter(([, v]) => v).map(([k, v]) => { const [round, dbl, slot] = k.split('-').map(Number); return {round, dbl, slot, player_id: v}; });
+    const pub = el.dataset.pub === '1', mid = LU.mid;
+    await act('padel_save_lineup', {p_match_id: mid, p_slots: slots, p_published: pub}, pub ? 'Holdet er offentliggjort' : 'Kladden er gemt').then(() => { if (pub) location.hash = '#/kamp/' + mid; }).catch(() => {});
+  }
+  else if (a === 'lu-clear') { LU.slots = {}; render(true); }
+  else if (a === 'lu-add') {
+    const pid = +el.dataset.p, used = r => Object.entries(LU.slots).some(([k, v]) => v === pid && k[0] === String(r));
+    let placed = false;
+    for (const r of [1,2]) { if (used(r)) continue;
+      for (const d of [1,2,3]) { for (const sl of [1,2]) { const k = `${r}-${d}-${sl}`; if (!LU.slots[k]) { LU.slots[k] = pid; placed = true; break; } } if (placed) break; }
+      if (placed) break; }
+    if (!placed) toast(`${pl(pid).name} kan ikke placeres flere steder`, true);
+    render(true);
+  }
+  else if (a === 'resetpw') {
+    if (!el.dataset.confirm) { el.dataset.confirm = 1; el.textContent = 'Bekræft nulstilling'; return; }
+    await act('padel_update_player', {p_player_id: +el.dataset.p, p_name: null, p_active: null, p_reset_password: true}, 'Koden er nulstillet. Spilleren vælger en ny ved næste login.').catch(() => {});
+  }
+  else if (a === 'toggleactive') await act('padel_update_player', {p_player_id: +el.dataset.p, p_name: null, p_active: el.dataset.a === '1', p_reset_password: false}, 'Gemt').catch(() => {});
+  else if (a === 'logout') { try { await rpc('padel_logout', {p_token: token}); } catch (_) {} logoutLocal(); }
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (el) { e.preventDefault(); if (!el.disabled) handle(el, e); return; }
+  const row = e.target.closest('[data-go]');
+  if (row && !e.target.closest('a,button,select,input')) location.hash = row.dataset.go;
+});
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-act]')) { e.preventDefault(); handle(e.target, e); }
+});
+document.addEventListener('change', e => {
+  const k = e.target.dataset.slot;
+  if (k && LU) { LU.slots[k] = e.target.value ? +e.target.value : null; render(true); const s = document.querySelector(`[data-slot="${k}"]`); if (s) s.focus(); }
+});
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, fd = Object.fromEntries(new FormData(f)), btn = f.querySelector('button:not([type=button])');
+  if (btn) btn.disabled = true;
+  try {
+    if (f.id === 'loginf') {
+      const pw = $('#pw').value, pw2 = $('#pw2');
+      if (pw2 && pw2.value !== pw) { toast('De to adgangskoder er ikke ens', true); return; }
+      const r = await rpc('padel_login', {p_player_id: loginSel, p_password: pw});
+      token = r.token; localStorage.setItem(TK, token);
+      toast(r.first ? `Velkommen, ${r.name.split(' ')[0]}. Din kode er gemt.` : `Velkommen tilbage, ${r.name.split(' ')[0]}`);
+      if (location.hash === '#/kampe') render(); else location.hash = '#/kampe';
+      await load();
+    } else if (f.id === 'matchf') {
+      const id = (location.hash.match(/kamp\/(\d+)/) || [])[1];
+      const mid = await act('padel_save_match', {p_match: {...fd, id: id ? +id : null, home: fd.home === 'true'}}, id ? 'Kampen er opdateret' : 'Kampen er oprettet');
+      location.hash = '#/kamp/' + (id || mid);
+    } else if (f.id === 'addpf') {
+      await act('padel_add_player', {p_name: fd.name}, `${fd.name} er tilføjet`);
+    } else if (f.id === 'pwf') {
+      await act('padel_change_password', {p_old: fd.old, p_new: fd.new}, 'Din adgangskode er ændret'); f.reset();
+    }
+  } catch (err) {
+    if (f.id === 'loginf') { toast(err.message, true); rpc('padel_player_names').then(n => { names = n; }).catch(() => {}); }
+  } finally { if (btn && btn.isConnected) btn.disabled = false; }
+});
+
+render();
+if (token) load().catch(e => toast(e.message, true));
+})();

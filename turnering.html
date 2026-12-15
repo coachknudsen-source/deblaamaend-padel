@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="da"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Turnering — De Blå Mænd</title>
+<meta name="description" content="Klubaftenturnering for De Blå Mænd: makkerrotation på to baner.">
+<meta name="theme-color" content="#F5F3EE">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#F5F3EE;--paper-2:#EDEAE3;--card:#fff;--tx:#0E1525;--ink-2:#2B3242;--mut:#6B7180;--ac:#2440E6;--ln:rgba(14,21,37,.12);--c1:#2440E6;--c2:#1A2FB0;--ball:#D7F25A;
+  --sans:"Inter Tight",system-ui,-apple-system,"Segoe UI",sans-serif;--serif:"Instrument Serif",Georgia,serif;--ease:cubic-bezier(.2,.7,.1,1);color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--tx);font:400 16px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--paper) 85%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--ln)}
+.bar .in{max-width:760px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 20px 14px;display:flex;align-items:center;gap:10px}
+.bar a{color:var(--tx);text-decoration:none;font-weight:600;letter-spacing:-.02em;display:flex;align-items:center;gap:10px}
+.bar a svg{width:24px;height:24px}
+.bar a em{font-family:var(--serif);font-weight:400;font-size:19px}
+.bar .sp{flex:1}.bar .lbl{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+#app{max-width:760px;margin:0 auto;padding:20px 20px 80px}
+#app>*{animation:rise .45s var(--ease) both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+h1{margin:0;font-weight:600;font-size:clamp(44px,9vw,76px);line-height:.95;letter-spacing:-.045em}
+h1 .s{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--ac);letter-spacing:-.01em}
+h2{font-weight:600;font-size:22px;letter-spacing:-.02em;margin:32px 0 12px}
+.mut{color:var(--mut);font-size:14px}
+.hero{padding:40px 0 28px}.hero .mut{margin-top:16px;font-size:16px}.logo{display:none}
+button{font:500 15px var(--sans);color:var(--tx);background:var(--card);border:1px solid rgba(14,21,37,.18);border-radius:999px;padding:10px 16px;cursor:pointer;transition:transform .15s var(--ease),border-color .2s,background .2s}
+button:hover{border-color:var(--tx)}button:active{transform:scale(.97)}
+button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.big{display:flex;align-items:center;justify-content:center;width:100%;height:56px;margin:10px 0;font-size:16px;font-weight:500}
+.pri{background:var(--tx);color:#fff;border-color:var(--tx)}.pri:hover{background:#000}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0 16px}
+.top b{font-weight:600;letter-spacing:-.01em}
+.card{background:var(--card);border-radius:14px;padding:14px 16px;margin:10px 0;box-shadow:0 0 0 1px var(--ln)}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--ln)}
+.row .nm{flex:1;font-weight:500}.rk{width:22px;text-align:center;color:var(--mut);font-variant-numeric:tabular-nums}
+.row button{padding:6px 11px;font-size:13px}
+.ic{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:14px;flex:none}
+.ic.s{width:30px;height:30px;font-size:11px}
+input[type=text],textarea{font:400 16px var(--sans);color:inherit;background:var(--card);border:1px solid rgba(14,21,37,.18);border-radius:10px;padding:12px 14px;width:100%}
+input:focus,textarea:focus{outline:0;border-color:var(--ac);box-shadow:0 0 0 4px rgba(36,64,230,.14)}
+textarea{min-height:90px}
+.add{display:flex;gap:8px;margin-top:14px}.add button{flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 4px;border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--ln);cursor:pointer;font-size:14px;font-weight:500;text-align:center;transition:box-shadow .2s,transform .15s var(--ease)}
+.tile:active{transform:scale(.97)}
+.tile.on{box-shadow:0 0 0 2px var(--ac);background:#E9ECFD}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;background:var(--paper-2);border-radius:999px}
+.seg button{border:0;background:transparent;height:46px}
+.seg .on{background:var(--card);box-shadow:0 1px 2px rgba(14,21,37,.12)}
+.court{margin:16px 0}
+.cl{font-weight:600;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.cl span{font-family:var(--serif);font-style:italic;font-weight:400;font-size:24px;color:var(--ac)}
+.cg{display:grid;grid-template-columns:1fr 1px 1fr;background:var(--c1);border-radius:14px;position:relative;min-height:190px;overflow:hidden;isolation:isolate}
+.cg:before{content:"";position:absolute;inset:10px;border:1px solid rgba(255,255,255,.38);border-radius:6px;z-index:-1}
+.cg:after{content:"";position:absolute;left:10px;right:10px;top:50%;border-top:1px solid rgba(255,255,255,.25);z-index:-1}
+.net{background:repeating-linear-gradient(#fff 0 4px,transparent 4px 8px);opacity:.8}
+.side{display:flex;flex-direction:column;justify-content:space-around;align-items:center;padding:16px 4px;cursor:pointer;position:relative;color:#fff;transition:background .2s,opacity .2s;margin:4px;border-radius:10px}
+.side:hover{background:rgba(255,255,255,.08)}
+.side.w{background:rgba(255,255,255,.16);box-shadow:0 0 0 2px var(--ball) inset}
+.side.l{opacity:.4}.side.d{background:rgba(255,255,255,.08)}
+.pl{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:14px;font-weight:600}
+.pl .ic{width:48px;height:48px;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.trophy{position:absolute;top:6px;right:8px;font-size:16px}
+.rest{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.nav{display:flex;gap:8px;margin-top:18px}.nav button{flex:1;height:52px}
+table{width:100%;border-collapse:collapse}td,th{padding:10px 4px;text-align:center;border-bottom:1px solid var(--ln);font-size:14px;font-variant-numeric:tabular-nums}
+th{font-size:12px;color:var(--mut);font-weight:500}
+tr:last-child td{border-bottom:0}
+td:nth-child(2),th:nth-child(2){text-align:left}
+.tn{display:flex;align-items:center;gap:10px}
+.tag{font-size:11px;background:var(--ball);color:var(--tx);border-radius:999px;padding:3px 8px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+</style></head>
+<body>
+<header class="bar"><div class="in"><a href="./#/kampe" aria-label="Tilbage til De Blå Mænd"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#2440E6"/><path d="M3.5 11.5c7 4 18 4 25 0M3.5 20.5c7-4 18-4 25 0" stroke="#fff" stroke-width="1.6" fill="none"/></svg><span>De Blå <em>Mænd</em></span></a><span class="sp"></span><span class="lbl">Turnering</span></div></header>
+<div id="app"></div>
+<script>
+const KEY='padel-v1';
+let S={players:[],next:1,t:null,min:15,sel:[],view:'home',msg:'',exp:''};
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)S=Object.assign(S,d,{view:'home',msg:'',exp:''})}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({players:S.players,next:S.next,t:S.t,min:S.min,sel:S.sel}))}catch(e){}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const COL=['#0E1525','#2440E6','#1F7A52','#9A6A12','#A83440','#5B4BC4','#0F7490','#6B7180','#1A2FB0','#3B4A66'];
+const ini=n=>{const w=n.trim().split(/\s+/);return (w[0][0]+(w[1]?w[1][0]:(w[0][1]||''))).toUpperCase()};
+const ico=(id,n,c)=>`<div class="ic ${c||''}" style="background:${COL[id%10]}">${esc(ini(n))}</div>`;
+const nm=id=>S.t.names[id]||'?';
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const key=(a,b)=>a<b?a+'-'+b:b+'-'+a;
+
+function buildOnce(ids,min){
+  const R=min==15?8:6,rank={},games={},pp={},oo={},rounds=[];
+  ids.forEach((id,i)=>{rank[id]=i;games[id]=0});
+  for(let r=0;r<R;r++){
+    const order=shuffle(ids.slice()).sort((a,b)=>games[a]-games[b]);
+    const play=order.slice(0,8),rest=order.slice(8);
+    let best=null,bs=1e9;
+    for(let k=0;k<2000;k++){
+      const p=shuffle(play.slice()),m=[p.slice(0,4),p.slice(4)];let s=0;
+      m.forEach(g=>{const rk=g.map(x=>rank[x]);
+        s+=Math.abs(rk[0]+rk[1]-rk[2]-rk[3])+(Math.max(...rk)-Math.min(...rk))*1.2;
+        s+=1000*((pp[key(g[0],g[1])]||0)+(pp[key(g[2],g[3])]||0));
+        [[0,2],[0,3],[1,2],[1,3]].forEach(([i,j])=>s+=2*(oo[key(g[i],g[j])]||0));});
+      if(s<bs){bs=s;best=m}
+    }
+    best.sort((x,y)=>x.reduce((a,b)=>a+rank[b],0)-y.reduce((a,b)=>a+rank[b],0));
+    best.forEach(g=>{pp[key(g[0],g[1])]=(pp[key(g[0],g[1])]||0)+1;pp[key(g[2],g[3])]=(pp[key(g[2],g[3])]||0)+1;
+      [[0,2],[0,3],[1,2],[1,3]].forEach(([i,j])=>oo[key(g[i],g[j])]=(oo[key(g[i],g[j])]||0)+1);g.forEach(x=>games[x]++)});
+    rounds.push({m:best.map(g=>({a:[g[0],g[1]],b:[g[2],g[3]],res:null})),rest});
+  }
+  const names={};ids.forEach(i=>names[i]=S.players.find(p=>p.id==i).name);
+  let rep=0;Object.values(pp).forEach(v=>rep+=v-1);return {ids,names,min,rounds,cur:0,done:false,rep};
+}
+function build(ids,min){const n=ids.length,lb=Math.max(0,(min==15?32:24)-n*(n-1)/2),t0=Date.now();let best=null;
+  do{const t=buildOnce(ids,min);if(!best||t.rep<best.rep)best=t}while(best.rep>lb&&Date.now()-t0<1500);return best}
+function standings(t){
+  const o={};t.ids.forEach(i=>o[i]={id:i,pts:0,w:0,d:0,l:0});
+  t.rounds.forEach(r=>r.m.forEach(m=>{if(!m.res)return;
+    m.a.forEach(i=>{if(m.res=='a'){o[i].pts+=3;o[i].w++}else if(m.res=='d'){o[i].pts++;o[i].d++}else o[i].l++});
+    m.b.forEach(i=>{if(m.res=='b'){o[i].pts+=3;o[i].w++}else if(m.res=='d'){o[i].pts++;o[i].d++}else o[i].l++});}));
+  return Object.values(o).sort((a,b)=>b.pts-a.pts||b.w-a.w);
+}
+function exportTxt(){
+  const t=S.t,d=new Date().toISOString().slice(0,10);
+  const rows=['Dato\tSpiller\tPoint\tSejre\tUafgjort\tNederlag\tSamlet point'];
+  standings(t).forEach(s=>{const p=S.players.find(p=>p.id==s.id);rows.push([d,t.names[s.id],s.pts,s.w,s.d,s.l,p?p.points:''].join('\t'))});
+  return rows.join('\n');
+}
+
+const home=()=>`<div class="hero"><h1>Klub&shy;aften<br><span class="s">turnering.</span></h1><div class="mut">8–10 spillere · 2 baner · nye makkere hver runde</div></div>
+<button class="big" data-act="nav" data-v="edit">Rediger spillere</button>
+<button class="big pri" data-act="nav" data-v="setup">Ny turnering</button>
+${S.t&&!S.t.done?`<button class="big" data-act="nav" data-v="play">Fortsæt turnering (runde ${S.t.cur+1}/${S.t.rounds.length})</button>`:''}
+${S.t?`<button class="big" data-act="nav" data-v="over">Overblik</button>`:''}`;
+
+const edit=()=>`<div class="top"><button data-act="nav" data-v="home">← Tilbage</button><b>Rediger spillere</b><span></span></div>
+<div class="mut">Øverst = stærkest. Brug pilene til at rangere.</div>
+${S.players.map((p,i)=>`<div class="row"><span class="rk">${i+1}</span>${ico(p.id,p.name,'s')}<span class="nm">${esc(p.name)}</span><span class="mut">${p.points} p</span>
+<button data-act="up" data-id="${p.id}" ${i==0?'disabled':''}>▲</button><button data-act="dn" data-id="${p.id}" ${i==S.players.length-1?'disabled':''}>▼</button><button data-act="del" data-id="${p.id}">✕</button></div>`).join('')||'<div class="card mut">Ingen spillere endnu.</div>'}
+<div class="add"><input type="text" id="nn" placeholder="Navn på ny spiller" maxlength="20"><button class="pri" data-act="add">Tilføj</button></div>
+<button class="big" data-act="sortpts">Sortér efter point</button>
+<h2>Hent point ind</h2><div class="mut">Indsæt rækker fra Google Sheets: navn og samlede point (fx fra to kolonner).</div>
+<textarea id="imp" placeholder="Anders&#9;12&#10;Mette&#9;9"></textarea>
+<button class="big" data-act="import">Importér</button><div class="mut">${esc(S.msg)}</div>`;
+
+const setup=()=>{const n=S.sel.length,ok=n>=8&&n<=10;return `<div class="top"><button data-act="nav" data-v="home">← Tilbage</button><b>Hvem er mødt op?</b><span></span></div>
+${S.players.length?`<div class="grid">${S.players.map(p=>`<div class="tile ${S.sel.includes(p.id)?'on':''}" data-act="tog" data-id="${p.id}">${ico(p.id,p.name)}<span>${esc(p.name)}</span></div>`).join('')}</div>`:'<div class="card mut">Tilføj spillere under “Rediger spillere” først.</div>'}
+<h2>${n} valgt <span class="mut">(8–10 skal vælges)</span></h2>
+<h2>Kamplængde</h2><div class="seg"><button class="${S.min==15?'on':''}" data-act="min" data-v="15">15 min · 8 runder</button><button class="${S.min==20?'on':''}" data-act="min" data-v="20">20 min · 6 runder</button></div>
+${(()=>{const R=S.min==15?8:6;return ok&&R*4>n*(n-1)/2?`<div class="card">⚠️ Med ${n} spillere og ${R} runder er der kun ${n*(n-1)/2} mulige makkerpar, men ${R*4} pladser. Nogle må desværre spille sammen igen (mindst ${R*4-n*(n-1)/2}). Vælg 20 min for helt unikke makkere.</div>`:''})()}
+<button class="big pri" data-act="build" ${ok?'':'disabled'}>Byg turnering</button>`};
+
+const side=(m,mi,s)=>{const ids=m[s],w=m.res==s,l=m.res&&m.res!='d'&&!w;
+ return `<div class="side ${w?'w':l?'l':m.res=='d'?'d':''}" data-act="win" data-m="${mi}" data-s="${s}">${w?'<span class="trophy">🏆</span>':''}${ids.map(i=>`<div class="pl">${ico(i,nm(i))}<span>${esc(nm(i).split(' ')[0])}</span></div>`).join('')}</div>`};
+
+const play=()=>{const t=S.t,r=t.rounds[t.cur],all=r.m.every(m=>m.res),last=t.cur==t.rounds.length-1;
+ return `<div class="top"><button data-act="nav" data-v="home">Menu</button><b>Runde ${t.cur+1} / ${t.rounds.length} · ${t.min} min</b><button data-act="nav" data-v="over">Overblik</button></div>
+${r.m.map((m,i)=>`<div class="court"><div class="cl"><span>Bane ${i+1}</span><button data-act="draw" data-m="${i}" style="${m.res=='d'?'background:var(--ac);color:#fff':''}">Uafgjort</button></div>
+<div class="cg">${side(m,i,'a')}<div class="net"></div>${side(m,i,'b')}</div></div>`).join('')}
+<div class="mut" style="margin:6px 0">Tryk på et par for at markere vinderne.</div>
+${r.rest.length?`<div class="card rest"><span class="mut">Hviler:</span>${r.rest.map(i=>`<span class="tn">${ico(i,nm(i),'s')}${esc(nm(i))}</span>`).join('')}</div>`:''}
+<div class="nav"><button data-act="prev" ${t.cur==0?'disabled':''}>← Forrige</button>
+${last?`<button class="${all?'pri':''}" data-act="nav" data-v="over">Resultat</button>`:`<button class="${all?'pri':''}" data-act="next" ${all?'':'disabled'}>Næste runde →</button>`}</div>`};
+
+const over=()=>{const t=S.t;if(!t)return `<div class="top"><button data-act="nav" data-v="home">← Tilbage</button><b>Overblik</b><span></span></div><div class="card mut">Ingen turnering endnu.</div>`;
+ const st=standings(t),fin=t.rounds.every(r=>r.m.every(m=>m.res));
+ const tm=(a,w)=>`<span style="${w?'font-weight:800;color:var(--ac)':''}">${a.map(i=>esc(nm(i).split(' ')[0])).join(' &amp; ')}</span>`;
+ return `<div class="top"><button data-act="nav" data-v="${t.done?'home':'play'}">← ${t.done?'Menu':'Tilbage til kampe'}</button><b>Overblik</b><span></span></div>
+<h2>Stilling</h2><div class="card"><table><tr><th>#</th><th>Spiller</th><th>S</th><th>U</th><th>T</th><th>Point</th></tr>
+${st.map((s,i)=>`<tr><td>${i+1}</td><td><div class="tn">${ico(s.id,nm(s.id),'s')}${esc(nm(s.id))}</div></td><td>${s.w}</td><td>${s.d}</td><td>${s.l}</td><td><b>${s.pts}</b></td></tr>`).join('')}</table></div>
+${t.rep===undefined?'':`<div class="card">${t.rep?`⚠️ ${t.rep} makkerpar gentages (kan ikke undgås med dette antal spillere og runder).`:'✅ Ingen spillere er makkere mere end én gang.'}</div>`}<h2>Runder</h2>${t.rounds.map((r,ri)=>`<div class="card" data-act="goto" data-r="${ri}" style="cursor:pointer"><b>Runde ${ri+1}</b> ${ri==t.cur&&!t.done?'<span class="tag">nu</span>':''}
+${r.m.map((m,i)=>`<div style="margin-top:4px;font-size:14px">Bane ${i+1}: ${tm(m.a,m.res=='a')} <span class="mut">${m.res=='d'?'uafgjort':'mod'}</span> ${tm(m.b,m.res=='b')}</div>`).join('')}
+${r.rest.length?`<div class="mut" style="font-size:13px;margin-top:4px">Hviler: ${r.rest.map(i=>esc(nm(i))).join(', ')}</div>`:''}</div>`).join('')}
+${t.done?'<div class="card">✅ Point er gemt på spillerne.</div>':`<button class="big pri" data-act="finish" ${fin?'':'disabled'}>Afslut og gem point</button>${fin?'':'<div class="mut">Alle kampe skal have et resultat først.</div>'}`}
+<button class="big" data-act="copy">Kopiér til Google Sheets</button>
+${S.exp?`<textarea id="exp" readonly>${esc(S.exp)}</textarea><div class="mut">Markér alt, kopiér og indsæt i celle A1 (eller første tomme række) i dit ark.</div>`:''}
+${t.done?'<button class="big" data-act="newt">Ny turnering</button>':''}`};
+
+function render(){$('#app').innerHTML=({home,edit,setup,play,over})[S.view]();const e=$('#exp');if(e){e.focus();e.select()}}
+
+function mark(mi,res){
+  const m=S.t.rounds[S.t.cur].m[mi];m.res=m.res==res?null:res;save();render();
+  const r=S.t.rounds[S.t.cur];
+  if(m.res&&r.m.every(x=>x.res)&&S.t.cur<S.t.rounds.length-1){const c=S.t.cur;
+    setTimeout(()=>{if(S.view=='play'&&S.t.cur==c&&S.t.rounds[c].m.every(x=>x.res)){S.t.cur++;save();render()}},800)}
+}
+function move(id,d){const i=S.players.findIndex(p=>p.id==id),j=i+d;if(j<0||j>=S.players.length)return;[S.players[i],S.players[j]]=[S.players[j],S.players[i]]}
+function addPlayer(name){name=name.trim();if(!name)return;S.players.push({id:S.next++,name,points:0})}
+
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;
+  const a=el.dataset.act,id=+el.dataset.id;
+  if(a=='nav'){S.view=el.dataset.v;S.msg='';S.exp=''}
+  else if(a=='add'){addPlayer($('#nn').value)}
+  else if(a=='del'){S.players=S.players.filter(p=>p.id!=id);S.sel=S.sel.filter(x=>x!=id)}
+  else if(a=='up')move(id,-1);else if(a=='dn')move(id,1);
+  else if(a=='sortpts'){S.players.sort((x,y)=>y.points-x.points)}
+  else if(a=='import'){let n=0;($('#imp').value||'').split('\n').forEach(l=>{const c=l.split(/\t|;|,/).map(x=>x.trim());
+    if(c.length<2||!c[0])return;const pts=parseFloat(c[c.length-1].replace(',','.'));if(isNaN(pts))return;
+    let p=S.players.find(p=>p.name.toLowerCase()==c[0].toLowerCase());if(!p){addPlayer(c[0]);p=S.players[S.players.length-1]}p.points=pts;n++});
+    S.msg=n+' spillere opdateret.'}
+  else if(a=='tog'){S.sel=S.sel.includes(id)?S.sel.filter(x=>x!=id):S.sel.concat(id)}
+  else if(a=='min'){S.min=+el.dataset.v}
+  else if(a=='build'){const ids=S.players.filter(p=>S.sel.includes(p.id)).map(p=>p.id);S.t=build(ids,S.min);S.view='play'}
+  else if(a=='win'){mark(+el.dataset.m,el.dataset.s);return}
+  else if(a=='draw'){mark(+el.dataset.m,'d');return}
+  else if(a=='prev'){S.t.cur=Math.max(0,S.t.cur-1)}
+  else if(a=='next'){S.t.cur=Math.min(S.t.rounds.length-1,S.t.cur+1)}
+  else if(a=='goto'&&!S.t.done){S.t.cur=+el.dataset.r;S.view='play'}
+  else if(a=='finish'){standings(S.t).forEach(s=>{const p=S.players.find(p=>p.id==s.id);if(p)p.points+=s.pts});S.t.done=true;S.exp=''}
+  else if(a=='copy'){S.exp=exportTxt();try{navigator.clipboard.writeText(S.exp).catch(()=>{})}catch(x){}}
+  else if(a=='newt'){S.t=null;S.view='setup'}
+  save();render();
+  if(a=='add'||a=='del'){const n=$('#nn');if(n)n.focus()}
+});
+document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.id=='nn'){addPlayer(e.target.value);save();render();$('#nn').focus()}});
+render();
+</script></body></html>
