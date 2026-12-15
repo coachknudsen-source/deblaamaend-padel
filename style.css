@@ -512,3 +512,13 @@ main{min-height:70vh;padding-bottom:var(--s9)}
 .rounds-list .serif{font-size:22px}
 .rounds-list .w{font-weight:700;color:var(--yes)}
 @media (max-width:600px){.rounds-list li{grid-template-columns:1fr;gap:4px}}
+
+/* Opstillingsforslag (admin) */
+.suggest{margin-top:56px;padding-top:32px;border-top:1px solid var(--line)}
+.suggest-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,4vw,56px);margin-top:24px}
+@media (max-width:760px){.suggest-grid{grid-template-columns:1fr}}
+.suggest .list li{gap:14px}
+.suggest .no{font-family:'Instrument Serif',serif;font-style:italic;font-size:22px;color:var(--blue);min-width:24px;font-variant-numeric:tabular-nums}
+.suggest .sg-rank .no{font-family:inherit;font-style:normal;font-size:13px;color:var(--mute)}
+.suggest .sg-rank li.off{opacity:.55}
+.suggest em{font-style:normal;font-weight:400}
