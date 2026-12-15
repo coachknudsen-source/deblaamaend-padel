@@ -59,6 +59,7 @@ async function load(quiet) {
   if (!token) return;
   D = await rpc('padel_data', {p_token: token});
   D.P = {}; D.players.forEach(p => D.P[p.id] = p);
+  D.matches.sort((x, y) => (x.date + ' ' + (x.time || '99:99')).localeCompare(y.date + ' ' + (y.time || '99:99')) || x.id - y.id); // altid kronologisk
   render(quiet);
 }
 function logoutLocal() { token = null; D = null; localStorage.removeItem(TK); location.hash = '#/login'; render(); }
@@ -153,7 +154,7 @@ function vLogin() {
 }
 
 function vKampe() {
-  const up = upcoming(), past = D.matches.filter(isPast).reverse(), next = up[0];
+  const up = upcoming(), past = D.matches.filter(isPast), next = up[0];
   const missing = up.filter(m => !mine(m.id)).length;
   const myCount = D.matches.filter(m => inLineup(m, D.me.id)).length;
   const first = D.me.name.split(' ')[0];
@@ -515,7 +516,7 @@ async function handle(el, e) {
   }
   else if (a === 'delmatch') {
     if (!el.dataset.confirm) { el.dataset.confirm = 1; el.textContent = 'Tryk igen for at slette'; return; }
-    await act('padel_delete_match', {p_match_id: +el.dataset.m}, 'Kampen er slettet').then(() => location.hash = '#/admin').catch(() => {});
+    await act('padel_delete_match', {p_match_id: +el.dataset.m}, 'Kampen er slettet').then(() => location.hash = '#/kampe').catch(() => {});
   }
   else if (a === 'lu-save') {
     const slots = Object.entries(LU.slots).filter(([, v]) => v).map(([k, v]) => { const [round, dbl, slot] = k.split('-').map(Number); return {round, dbl, slot, player_id: v}; });
