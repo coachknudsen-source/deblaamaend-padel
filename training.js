@@ -356,6 +356,7 @@ function vSetup() {
         <svg class="ts-art" viewBox="0 0 200 100" aria-hidden="true"><rect x="1" y="1" width="198" height="98" rx="3"/><line x1="100" y1="1" x2="100" y2="99"/><line x1="40" y1="1" x2="40" y2="99"/><line x1="160" y1="1" x2="160" y2="99"/><line x1="40" y1="50" x2="160" y2="50"/></svg>
       </aside>
     </div>
+    <div class="ts-mbar" aria-live="polite"><div class="ts-mtxt"><b class="num">${n} spillere · ${R} runder</b><span>${warn ? esc(warn) : `${c || 0} ${c === 1 ? 'bane' : 'baner'} · ${s.len} min${rest ? ` · ${rest} over` : ''}`}</span></div><button class="btn btn-blue" data-act="t-build" ${can ? '' : 'disabled'}>Byg <span class="arrow">→</span></button></div>
   </div>`;
 }
 
