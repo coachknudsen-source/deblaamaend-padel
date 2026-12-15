@@ -14,3 +14,4 @@
 --   matches only for padel; training days by weekday (monday = badminton); tournaments by sport.
 -- padel_match_address (15 dec 2026): padel_matches.address; padel_save_match + padel_data include address.
 -- padel_login_password_again (15 dec 2026): all players use a password again (first login sets it); admin resets via padel_update_player(p_reset_password).
+-- padel_session_idle_4h (15 dec 2026): padel_auth expires sessions after 4 h inactivity (last_seen refreshed every 2 min).

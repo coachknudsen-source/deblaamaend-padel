@@ -66,6 +66,21 @@ async function load(quiet) {
 }
 function logoutLocal() { token = null; D = null; localStorage.removeItem(TK); location.hash = '#/login'; render(); }
 
+/* Automatisk log ud efter 4 timers inaktivitet (serveren håndhæver det samme). */
+const IDLE_MS = 4 * 3600e3, LA = 'dbm-padel-active';
+let lastTouch = 0;
+function touch() { const n = Date.now(); if (token && n - lastTouch > 30e3) { lastTouch = n; localStorage.setItem(LA, n); } }
+function idleCheck() {
+  if (!token) return false;
+  const t = +localStorage.getItem(LA);
+  if (t && Date.now() - t > IDLE_MS) { logoutLocal(); toast('Du er logget ud efter 4 timer uden aktivitet'); return true; }
+  if (!t) touch();
+  return false;
+}
+['pointerdown', 'keydown', 'scroll'].forEach(ev => addEventListener(ev, touch, {passive: true}));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) idleCheck(); });
+setInterval(idleCheck, 60e3);
+
 function toast(msg, err) {
   $('#toastmsg').textContent = msg;
   const t = $('#toast'); t.classList.toggle('err', !!err); t.classList.add('show');
@@ -570,7 +585,7 @@ document.addEventListener('change', e => {
 async function doLogin(id, pw) {
   const r = await rpc('padel_login', {p_player_id: id, p_password: pw});
   if (r && r.error) throw new Error(r.error);
-  token = r.token; localStorage.setItem(TK, token); loginSel = null;
+  token = r.token; localStorage.setItem(TK, token); loginSel = null; lastTouch = 0; touch();
   toast(r.first ? `Velkommen, ${r.name.split(' ')[0]}. Din kode er gemt.` : `Velkommen, ${r.name.split(' ')[0]}`);
   if (!location.hash || location.hash === '#/traening') render(); else location.hash = '#/traening';
   await load();
@@ -610,6 +625,7 @@ window.PADEL = {
   rpc, act, load, render, toast, esc, mono, person, plural, courtArt,
   dt, today, daysTo, relDay, longDate, MON, MONL, WD, WDL, TONES, ini, isAdmin, pl, active
 };
+idleCheck();
 render();
 if (token) load().catch(e => toast(e.message, true));
 })();
