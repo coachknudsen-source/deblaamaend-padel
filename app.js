@@ -470,6 +470,7 @@ document.addEventListener('submit', async e => {
       const pw = $('#pw').value, pw2 = $('#pw2');
       if (pw2 && pw2.value !== pw) { toast('De to adgangskoder er ikke ens', true); return; }
       const r = await rpc('padel_login', {p_player_id: loginSel, p_password: pw});
+      if (r && r.error) throw new Error(r.error);
       token = r.token; localStorage.setItem(TK, token);
       toast(r.first ? `Velkommen, ${r.name.split(' ')[0]}. Din kode er gemt.` : `Velkommen tilbage, ${r.name.split(' ')[0]}`);
       if (location.hash === '#/kampe') render(); else location.hash = '#/kampe';

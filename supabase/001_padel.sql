@@ -243,3 +243,6 @@ end $$;
 
 -- only the API-facing functions are callable from the site
 revoke execute on function public.padel_auth(uuid), public.padel_admin(uuid) from public, anon, authenticated;
+
+-- 002: wrong password returns {error} instead of raising, so the failed-attempt counter is kept
+-- (see migration padel_login_lockout_fix in Supabase)
