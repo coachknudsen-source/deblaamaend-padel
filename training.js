@@ -564,5 +564,5 @@ document.addEventListener('submit', async e => {
 }, true);
 
 window.Training = { view, keepScroll: false };
-if (location.hash.startsWith('#/traening')) P.render();
+if (!location.hash || location.hash === '#/' || location.hash.startsWith('#/traening')) P.render();
 })();

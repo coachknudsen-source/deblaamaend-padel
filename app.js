@@ -131,10 +131,10 @@ function vLogin() {
   const sel = names && names.find(n => n.id === loginSel);
   return `<section class="login">
     <div class="login-art">${courtArt()}
-      <div><div class="eyebrow" style="color:#8A93A8">Padel · Holdturnering</div>
+      <div><div class="eyebrow" style="color:#8A93A8">Padel · Svendborg</div>
       <h1 class="display" style="margin-top:20px">De Blå<br><span class="serif">Mænd.</span></h1>
-      <p>Sæsonens kampe, din tilmelding og holdets opstilling. Samlet ét sted.</p></div>
-      <div class="foot">6 spillere · 2 runder · 3 doubler</div>
+      <p>Onsdagstræning, holdkampe, tilmelding og rangliste. Samlet ét sted.</p></div>
+      <div class="foot">Padel · Svendborg</div>
     </div>
     <div class="login-form">
       <div class="eyebrow">Log ind</div>
@@ -179,7 +179,7 @@ function vKampe() {
       <div class="stat"><b class="num">${myCount}</b><span>gange på holdet</span></div>
     </div>
     <section class="section">
-      <div class="section-head"><h2 class="h2">Program</h2>${isAdmin() ? '<a class="btn btn-blue btn-sm" href="#/admin/ny">Opret kamp</a>' : ''}</div>
+      <div class="section-head"><h2 class="h2">Kommende kampe</h2>${isAdmin() ? '<a class="btn btn-blue btn-sm" href="#/admin/ny">Opret kamp</a>' : ''}</div>
       ${up.length ? `<ol class="fixtures">${up.map(fixture).join('')}</ol>` : `<div class="empty"><span class="serif">Intet på programmet endnu</span>${isAdmin() ? '<a class="btn btn-primary" style="margin-top:16px" href="#/admin/ny">Opret første kamp</a>' : 'Kampene dukker op her.'}</div>`}
     </section>
     ${past.length ? `<section class="section"><div class="section-head"><h2 class="h2">Spillet</h2><span class="mute small">${plural(past.length,'kamp','kampe')}</span></div><ol class="fixtures">${past.map(fixture).join('')}</ol></section>` : ''}
@@ -196,7 +196,7 @@ function vKamp(id) {
       ? `<span class="person tap" role="button" tabindex="0" data-act="adminsig" data-p="${p.id}" data-m="${m.id}" title="Skift svar for ${esc(p.name)}">${mono(p)}<span>${esc(p.name)}</span></span>`
       : person(p)).join('')}</div>` : '<span class="mute small">—</span>';
   return `<div class="wrap view">
-    <a class="back" href="#/kampe">← Program</a>
+    <a class="back" href="#/kampe">← Kampe</a>
     <section class="match-head">
       <div>
         <div class="eyebrow">${m.home ? 'Hjemmekamp' : 'Udekamp'} · ${past ? 'Spillet' : relDay(m.date)}</div>
@@ -370,26 +370,26 @@ function vProfil() {
     </form>
   </div>`;
 }
-const notFound = () => `<div class="wrap view"><div class="empty section"><span class="serif">Siden findes ikke</span><a class="link" href="#/kampe">Til programmet</a></div></div>`;
+const notFound = () => `<div class="wrap view"><div class="empty section"><span class="serif">Siden findes ikke</span><a class="link" href="#/traening">Til forsiden</a></div></div>`;
 
 /* ---------------- nav + router ---------------- */
 function renderNav(h) {
   if (!D) { $('#nav').innerHTML = ''; return; }
-  const cur = h.startsWith('#/kamp/') ? '#/kampe' : h.startsWith('#/admin') ? '#/admin' : h.startsWith('#/traening') ? '#/traening' : h;
-  const items = [['#/kampe','Program'],['#/traening','Træning'],['#/oversigt','Overblik']];
+  const cur = h.startsWith('#/kamp/') || h === '#/kampe' ? '#/kampe' : !h.startsWith('#/') || h === '#/' ? '#/traening' : h.startsWith('#/kamp/') ? '#/kampe' : h.startsWith('#/admin') ? '#/admin' : h.startsWith('#/traening') ? '#/traening' : h;
+  const items = [['#/traening','Træning'],['#/kampe','Kampe'],['#/oversigt','Overblik']];
   if (isAdmin()) items.push(['#/admin','Admin']);
   $('#nav').innerHTML = items.map(([href, t]) => `<a href="${href}" ${cur === href ? 'aria-current="page"' : ''}>${t}</a>`).join('')
     + `<a class="me" href="#/profil" ${cur === '#/profil' ? 'aria-current="page"' : ''} aria-label="Din profil">${mono(D.me)}<span>${esc(D.me.name.split(' ')[0])}</span></a>`;
 }
 function render(quiet) {
-  const h = location.hash || '#/kampe';
+  const h = location.hash || '#/traening';
   const routeChanged = h !== lastRoute; lastRoute = h;
   document.body.classList.toggle('no-anim', !!quiet && !routeChanged);
   let html, title = 'De Blå Mænd — Padel';
   if (!token) {
     html = vLogin(); title = 'Log ind — De Blå Mænd';
     if (!names) rpc('padel_player_names').then(n => { names = n; render(true); }).catch(e => toast(e.message, true));
-  } else if (h === '#/login') { location.replace('#/kampe'); return; }
+  } else if (h === '#/login') { location.replace('#/traening'); return; }
   else if (!D) html = '<div class="wrap"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>';
   else {
     let m;
@@ -401,7 +401,9 @@ function render(quiet) {
     else if (isAdmin() && h === '#/admin/ny') html = vMatchForm(null);
     else if (isAdmin() && (m = h.match(/^#\/admin\/kamp\/(\d+)$/))) html = vMatchForm(+m[1]);
     else if (isAdmin() && (m = h.match(/^#\/admin\/hold\/(\d+)$/))) html = vLineup(+m[1]);
-    else html = vKampe();
+    else if (h === '#/kampe') html = vKampe();
+    else if (window.Training) { html = window.Training.view('#/traening'); title = 'Træning — De Blå Mænd'; }
+    else html = '<div class="wrap"><div class="skel"></div><div class="skel"></div></div>';
   }
   document.title = title;
   renderNav(h);
@@ -474,7 +476,7 @@ document.addEventListener('submit', async e => {
       if (r && r.error) throw new Error(r.error);
       token = r.token; localStorage.setItem(TK, token);
       toast(r.first ? `Velkommen, ${r.name.split(' ')[0]}. Din kode er gemt.` : `Velkommen tilbage, ${r.name.split(' ')[0]}`);
-      if (location.hash === '#/kampe') render(); else location.hash = '#/kampe';
+      if (!location.hash || location.hash === '#/traening') render(); else location.hash = '#/traening';
       await load();
     } else if (f.id === 'matchf') {
       const id = (location.hash.match(/kamp\/(\d+)/) || [])[1];
