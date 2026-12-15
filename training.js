@@ -259,7 +259,7 @@ function calRow(day) {
       ${no.length ? `<div class="absent small mute">Afbud: ${no.map(x => esc(pl(x.player_id).name)).join(', ')}</div>` : ''}
       <div class="cd-tools">
         <div class="courts ${Object.keys(C.courts).length === 1 ? 'one' : ''}" role="group" aria-label="Bane booket hos">${Object.keys(C.courts).map(k => `<button type="button" aria-pressed="${td[k]}" data-act="t-court" data-day="${day}" data-c="${k}">${courtName(k)}</button>`).join('')}</div>
-        <div class="bookers">${opts(1)}${bk.length ? opts(2) : ''}</div>
+        ${C.bookers === false ? '' : `<div class="bookers">${opts(1)}${bk.length ? opts(2) : ''}</div>`}
         ${others.length ? `<select class="mini-select ghosty" data-tother="${day}" aria-label="Tilmeld en anden"><option value="">+ Tilmeld ${P.isAdmin() ? 'en anden' : 'gæst'}</option>${others.map(p => `<option value="${p.id}">${esc(p.name)}${p.guest ? ' (gæst)' : ''}</option>`).join('')}</select>` : ''}
       </div>
     </div>
@@ -609,5 +609,5 @@ window.Training = makeSport({sport: 'padel', name: 'Træning', base: '#/traening
   courts: {rantz: 'Rantz', city: 'City'}, bookedTxt: n => 'Bane booket hos ' + n.join(' og '), notBooked: 'Bane ikke booket endnu'});
 window.Badminton = makeSport({sport: 'badminton', name: 'Badminton', base: '#/badminton', reT: RE('badminton')[0], reT0: RE('badminton')[1], wd: 1, time: '20–21',
   label: 'Badminton · mandag', eyebrow: 'Badminton · mandag 20–21', title: 'Mandags&shy;<br><span class="serif">badminton.</span>',
-  courts: {rantz: 'Skårup'}, bookedTxt: () => 'Booket i Skårup', notBooked: 'Skårup ikke booket endnu'});
+  courts: {rantz: 'Skårup'}, bookedTxt: () => 'Booket i Skårup', notBooked: 'Skårup ikke booket endnu', bookers: false});
 if (!location.hash || location.hash === '#/' || location.hash.startsWith('#/traening') || location.hash.startsWith('#/badminton')) window.PADEL.render();
