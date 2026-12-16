@@ -246,7 +246,7 @@ function vHome() {
     return `<div class="next">${P.courtArt()}
       <div class="eyebrow">Næste træning · <span class="count">${P.relDay(next)}</span></div>
       <h2>${fmtDay(next)}</h2>
-      <p>${d.extra ? 'Ekstra træning · ' : ''}Kl. ${esc(d.time || C.time)} · ${booked ? `${C.bookedTxt(Object.keys(C.courts).filter(k => d[k]).map(courtName))}` : `<span style="color:#F2A93B">${C.notBooked}</span>`} · ${yes} tilmeldt</p>
+      <p>${d.extra ? 'Ekstra træning · ' : ''}${d.time || C.time ? `Kl. ${esc(d.time || C.time)}` : '<span style="color:#F2A93B">Tid ikke sat</span>'} · ${booked ? `${C.bookedTxt(Object.keys(C.courts).filter(k => d[k]).map(courtName))}` : `<span style="color:#F2A93B">${C.notBooked}</span>`} · ${yes} tilmeldt</p>
       ${C.pay && d.city && d.door_code ? `<p class="door">Dørkode City <b class="num">${esc(d.door_code)}</b></p>` : ''}
       <div class="row-end"><div class="rsvp" role="group" aria-label="Din tilmelding">${signBtn(next, 'ja', mine)}${signBtn(next, 'nej', mine)}</div></div></div>`;
   };
@@ -342,7 +342,7 @@ function calRow(day, compact) {
     <div class="cd-icon"><span class="w">${WD[d.getDay()]}</span><span class="d num">${d.getDate()}</span><span class="m">${MON[d.getMonth()]}</span></div>
     <div class="cd-main">
       ${td.extra ? `<div class="cd-extra"><span class="tag">Ekstra træning</span><span>${td.time ? `kl. ${esc(td.time)}` : ''}</span></div>` : ''}
-      <div class="cd-top"><div class="cd-counts num"><span class="c-yes"><b>${yes.length}</b> tilmeldt</span>${no.length ? `<span class="c-no"><b>${no.length}</b> afbud</span>` : ''}${booked ? `<span class="c-none">${Object.keys(C.courts).filter(k => td[k]).map(courtName).join(' og ')}</span>` : ''}</div>
+      <div class="cd-top"><div class="cd-counts num"><span class="c-yes"><b>${yes.length}</b> tilmeldt</span>${no.length ? `<span class="c-no"><b>${no.length}</b> afbud</span>` : ''}${C.timeEdit ? `<span class="c-none">${td.time ? `kl. ${esc(td.time)}` : 'tid ikke sat'}</span>` : ''}${booked ? `<span class="c-none">${Object.keys(C.courts).filter(k => td[k]).map(courtName).join(' og ')}</span>` : ''}</div>
         <div class="rsvp" role="group" aria-label="Din tilmelding ${fmtDay(day)}">${signBtn(day, 'ja', mine)}${signBtn(day, 'nej', mine)}</div></div>
       <button type="button" class="cd-more" data-act="t-open" data-day="${day}" aria-expanded="false">Vis tilmeldte og booking</button>
     </div>
@@ -357,6 +357,7 @@ function calRow(day, compact) {
       ${beerRow(day, td, yes, me)}
       ${no.length ? `<div class="absent small mute">Afbud: ${no.map(x => esc(pl(x.player_id).name)).join(', ')}</div>` : ''}
       <div class="cd-tools">
+        ${C.timeEdit ? `<label class="tfield${td.time ? '' : ' empty'}"><span>Kl.</span><input data-ttime="${day}" value="${esc(td.time || '')}" placeholder="Sæt tid" maxlength="20" ${day < todayIso() ? 'disabled' : ''} enterkeyhint="done" autocomplete="off" aria-label="Tidspunkt ${fmtDay(day)}"></label>` : ''}
         <div class="courts ${Object.keys(C.courts).length === 1 ? 'one' : ''}" role="group" aria-label="Bane booket hos">${Object.keys(C.courts).map(k => `<button type="button" aria-pressed="${td[k]}" data-act="t-court" data-day="${day}" data-c="${k}">${courtName(k)}</button>`).join('')}</div>
         ${C.bookers === false ? '' : `<div class="bookers">${opts(1)}${bk.length ? opts(2) : ''}</div>`}
         ${others.length ? `<select class="mini-select ghosty" data-tother="${day}" aria-label="Tilmeld en anden"><option value="">+ Tilmeld ${P.isAdmin() ? 'en anden' : 'gæst'}</option>${others.map(p => `<option value="${p.id}">${esc(p.name)}${p.guest ? ' (gæst)' : ''}</option>`).join('')}</select>` : ''}
@@ -729,6 +730,10 @@ document.addEventListener('change', async e => {
     return;
   }
   if (t.dataset.tphone) { await P.act('padel_set_phone', {p_phone: t.value}, 'Dit MobilePay-nummer er gemt').catch(() => {}); return; }
+  if (t.dataset.ttime) { const day = t.dataset.ttime, v = t.value.trim().replace(/\s*-\s*/g, '–').replace(/^kl\.?\s*/i, '');
+    if (v === (tday(day).time || '')) return;
+    await P.act('padel_training_time', {p_day: day, p_time: v}, v ? `Tid sat: kl. ${v}` : 'Tiden er fjernet',
+      d => { let r = d.tdays.find(x => x.day === day); if (!r) { r = {day}; d.tdays.push(r); } r.time = v || null; }).catch(() => {}); return; }
   if (t.dataset.tbook) { await P.act('padel_training_booker', {p_day: t.dataset.tbook, p_slot: +t.dataset.slot, p_player_id: t.value ? +t.value : null}, t.value ? `Bane booket af ${pl(+t.value).name}` : 'Booker fjernet').catch(() => {}); return; }
   if (t.dataset.tother && t.value) { await P.act('padel_training_signup', {p_day: t.dataset.tother, p_player_id: +t.value, p_status: 'ja'}, `${pl(+t.value).name} er tilmeldt`).catch(() => {}); }
 });
@@ -750,8 +755,8 @@ return { view, keepScroll: false };
 }
 
 const RE = b => [new RegExp('^#\\/' + b + '\\/t\\/(\\d+)(\\/(overblik|spillere))?$'), new RegExp('^#\\/' + b + '\\/t\\/(\\d+)')];
-window.Training = makeSport({sport: 'padel', name: 'Træning', base: '#/traening', reT: RE('traening')[0], reT0: RE('traening')[1], wd: 3, time: '18–20',
-  label: 'Onsdagstræning', eyebrow: 'Fællestræning · onsdag 18–20', title: 'Onsdags&shy;<br><span class="serif">træning.</span>',
+window.Training = makeSport({sport: 'padel', name: 'Træning', base: '#/traening', reT: RE('traening')[0], reT0: RE('traening')[1], wd: 3, time: '', timeEdit: true,
+  label: 'Onsdagstræning', eyebrow: 'Fællestræning · onsdag', title: 'Onsdags&shy;<br><span class="serif">træning.</span>',
   courts: {rantz: 'Rantz', city: 'City'}, bookedTxt: n => 'Bane booket hos ' + n.join(' og '), notBooked: 'Bane ikke booket endnu', pay: true, extra: true});
 window.Badminton = makeSport({sport: 'badminton', name: 'Badminton', base: '#/badminton', reT: RE('badminton')[0], reT0: RE('badminton')[1], wd: 1, time: '20–21',
   label: 'Badminton · mandag', eyebrow: 'Badminton · mandag 20–21', title: 'Mandags&shy;<br><span class="serif">badminton.</span>',

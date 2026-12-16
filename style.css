@@ -924,3 +924,11 @@ body.is-login{background:var(--ink)}
 .lg-emblem.lg-fjer{-webkit-mask-image:none;mask-image:none;filter:drop-shadow(0 18px 40px rgba(0,0,0,.35))}
 .sport-badminton .lg-tag{color:#A9CBBE}
 .sport-badminton body.is-login{background:#061F17}
+
+/* Tidspunkt pr. træningsdato (padel) */
+.tfield{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 6px 0 14px;border:1px solid var(--line-2);border-radius:var(--pill);background:var(--surface);font:500 14px var(--sans);color:var(--mute)}
+.tfield input{width:92px;border:0;background:none;font:600 14px var(--sans);color:var(--ink);outline:none;padding:0;font-variant-numeric:tabular-nums}
+.tfield input::placeholder{color:#C2731A;font-weight:600}
+.tfield:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 18%,transparent)}
+.tfield.empty{border-color:#F2C58A;background:#FFF8EE}
+.tfield input:disabled{color:var(--mute)}
