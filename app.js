@@ -609,7 +609,7 @@ const NAVI = (() => { const w = d => `<svg class="ni" viewBox="0 0 24 24" fill="
     cal: w('<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 14.5l2 2 4-4"/>'),
     shield: w('<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/><path d="M8.5 12.5l2.3 2.3 4.7-4.8"/>'),
     grid: w('<rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M3.5 9.5h17M3.5 15h17M9.5 4v16"/>'),
-    shuttle: w('<circle cx="8" cy="16" r="3.2"/><path d="M10.3 13.7L18 6M10.3 13.7L13.5 4.5M10.3 13.7l9.2-3.2M13.5 4.5L18 6l1.5 4.5"/>'),
+    shuttle: w('<g transform="rotate(35 12 12)"><path d="M9 16.5h6v1a3 3 0 0 1-6 0z"/><path d="M9.3 16.5L6.5 4.5M14.7 16.5L17.5 4.5M12 16.5V3.8M6.5 4.5Q12 2.6 17.5 4.5M7.6 9.6h8.8"/></g>'),
     sliders: w('<path d="M5 6h9M18 6h1M5 12h3M12 12h7M5 18h11M20 18h-1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2" transform="translate(-1 0)"/>'),
   }; })();
 function renderNav(h) {
@@ -650,7 +650,7 @@ function render(quiet) {
   }
   document.title = title;
   if (h === '#/profil' && token) refreshPush();
-  document.documentElement.classList.toggle('sport-badminton', (!token && isFjer()) || !!D && (h.startsWith('#/badminton') || (!hasPadel() && h !== '#/profil')));
+  document.documentElement.classList.toggle('sport-badminton', (!token && isFjer()) || !!D && (h.startsWith('#/badminton') || !hasPadel()));
   { const bad = document.documentElement.classList.contains('sport-badminton'), br = document.querySelector('.brand'); if (br) { br.href = bad ? '#/badminton' : '#/traening'; br.setAttribute('aria-label', (bad ? 'Mandags Fjer' : 'De Blå Mænd') + ', forside'); } }
   renderNav(h);
   $('#app').innerHTML = html;
