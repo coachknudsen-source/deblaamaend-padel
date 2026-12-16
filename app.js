@@ -7,14 +7,14 @@ const $ = s => document.querySelector(s);
 
 /* ---------------- state ---------------- */
 const LAST = 'dbm-last-name'; // navnet der sidst loggede ind på enheden (ikke hemmeligt)
-// Delelink: ?logud rydder et evt. gemt login på enheden, så man altid starter på "Hvem er du?".
-if (/[?&]logud\b/.test(location.search)) { localStorage.removeItem(TK); localStorage.removeItem('dbm-cache'); localStorage.removeItem(LAST); history.replaceState(null, '', location.pathname + '#/login'); }
 // Mandags Fjer: ?fjer giver badminton-loginsiden på enheden, ?padel skifter tilbage.
-const BRAND = 'dbm-brand';
-if (/[?&]fjer\b/.test(location.search)) localStorage.setItem(BRAND, 'fjer');
-if (/[?&]padel\b/.test(location.search)) localStorage.removeItem(BRAND);
-if (/[?&](fjer|padel)\b/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+const BRAND = 'dbm-brand', QS = location.search;
+if (/[?&]fjer\b/.test(QS)) localStorage.setItem(BRAND, 'fjer');
+if (/[?&]padel\b/.test(QS) || (/[?&]logud\b/.test(QS) && !/[?&]fjer\b/.test(QS))) localStorage.removeItem(BRAND); // padel-delelinket ?logud giver padel-login
+if (/[?&](fjer|padel)\b/.test(QS) && !/[?&]logud\b/.test(QS)) history.replaceState(null, '', location.pathname + location.hash);
 const isFjer = () => localStorage.getItem(BRAND) === 'fjer';
+// Delelink: ?logud rydder et evt. gemt login på enheden, så man altid starter på "Hvem er du?".
+if (/[?&]logud\b/.test(QS)) { localStorage.removeItem(TK); localStorage.removeItem('dbm-cache'); localStorage.removeItem(LAST); history.replaceState(null, '', location.pathname + '#/login'); }
 let token = localStorage.getItem(TK);
 let D = null;          // server data
 let loginErr = '', loginQ = null, trOpen = null;
