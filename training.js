@@ -212,8 +212,19 @@ function subnav(cur) {
 function podium() {
   const pd = lastPodium();
   if (!pd) return `<div class="podium-empty"><span class="serif">Skamlen venter</span><span class="mute small">Top 3 fra seneste træning vises her, når den første turnering er gemt.</span></div>`;
-  const step = (n, cls) => `<div class="step ${cls}"><div class="who">${pd.steps[n].length ? pd.steps[n].map(r => `<div class="pw">${ball(pl(r.p), 'sm')}<span>${esc(first(pl(r.p).name))}</span><em class="num">${r.pts} p</em></div>`).join('') : '<div class="pw mute">—</div>'}</div><div class="block"><span class="serif">${n}</span></div></div>`;
-  return `<div class="podium" aria-label="Top 3 fra seneste træning"><div class="eyebrow">Seneste træning · ${shortDay(pd.t.day)}</div><div class="steps">${step(2, 's2')}${step(1, 's1')}${step(3, 's3')}</div></div>`;
+  const meId = D().me.id;
+  const names = rs => { const n = rs.map(r => esc(first(pl(r.p).name))); return n.length > 1 ? n.slice(0, -1).join(', ') + ' & ' + n[n.length - 1] : n[0]; };
+  const step = n => {
+    const rs = pd.steps[n];
+    const who = rs.length ? `<div class="pod-av${rs.length > 1 ? ' multi' : ''}">${rs.map(r => { const p = pl(r.p); return `<span class="pod-mono${p.id === meId ? ' me' : ''}" style="--c:${P.TONES[p.id % P.TONES.length]}">${esc(P.ini(p.name))}</span>`; }).join('')}</div>
+      <div class="pod-name">${names(rs)}</div><div class="pod-pts num">${rs[0].pts} point${rs.length > 1 ? ' · delt' : ''}</div>`
+      : '<div class="pod-av"><span class="pod-mono none">–</span></div><div class="pod-name pod-faint">Ingen</div><div class="pod-pts">&nbsp;</div>';
+    return `<div class="pod-col p${n}"><div class="pod-who">${who}</div><div class="pod-block"><span class="serif">${n}</span></div></div>`;
+  };
+  return `<div class="pod" aria-label="Top 3 fra seneste træning">
+    <div class="pod-head"><div><div class="eyebrow">Skamlen</div><div class="pod-day">Seneste træning · ${shortDay(pd.t.day)}</div></div><a class="more" href="${C.base}/rangliste">Rangliste →</a></div>
+    <div class="pod-steps">${step(2)}${step(1)}${step(3)}</div>
+  </div>`;
 }
 function runningBanner() {
   const r = D().tournaments.filter(t => t.status === 'running');
