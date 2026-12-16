@@ -200,30 +200,48 @@ const lineupView = (m, draft) => `<div class="lineup">${[1,2].map(r => `<div>
   ${[1,2,3].map(d => courtRow(m, r, d, draft)).join('')}</div>`).join('')}</div>`;
 
 /* ---------------- views ---------------- */
+const loginCourt = () => `<svg class="lg-court" viewBox="0 0 200 400" aria-hidden="true" fill="none">
+  <defs><radialGradient id="lgGlow"><stop offset="0" stop-color="#D7F25A" stop-opacity=".55"/><stop offset="1" stop-color="#D7F25A" stop-opacity="0"/></radialGradient></defs>
+  <rect class="lg-surface" x="0" y="0" width="200" height="400" rx="1"/>
+  <g class="lg-lines"><rect x="0" y="0" width="200" height="400"/><line x1="0" y1="61" x2="200" y2="61"/><line x1="0" y1="339" x2="200" y2="339"/><line x1="100" y1="61" x2="100" y2="339"/></g>
+  <line class="lg-net" x1="-8" y1="200" x2="208" y2="200"/>
+  <circle cx="150" cy="110" r="30" fill="url(#lgGlow)" class="lg-halo"/>
+</svg>`;
+
 function vLogin() {
   const sel = names && names.find(n => n.id === loginSel);
-  return `<section class="login">
-    <div class="login-art">${courtArt()}
-      <div><div class="eyebrow" style="color:#8A93A8">Padel · Svendborg</div>
-      <h1 class="display" style="margin-top:20px">De Blå<br><span class="serif">Mænd.</span></h1>
-      <p>Onsdagstræning, holdkampe, tilmelding og rangliste. Samlet ét sted.</p></div>
-      <div class="foot">Padel · Svendborg</div>
-    </div>
-    <div class="login-form">
+  const first = sel ? esc(sel.name.split(' ')[0]) : '';
+  const sponsors = `<div class="lg-spons"><span>Støttet af</span><img src="assets/vvs-en-gros.png" alt="VVS en Gros" width="185" height="89"><img src="assets/fynske-bank.png" alt="Fynske Bank" width="200" height="72"></div>`;
+  const pick = `<div class="lg-step" key="pick">
       <div class="eyebrow">Log ind</div>
-      <h2 class="h1" style="margin-top:12px">Hvem er du?</h2>
-      ${names ? `<ul class="names">${names.map(n => `<li><button type="button" aria-pressed="${n.id===loginSel}" data-act="pick" data-id="${n.id}">${mono(n)}<span>${esc(n.name)}</span>${n.has_password ? '' : '<span class="new">Ny</span>'}</button></li>`).join('')}</ul>`
+      <h2 class="lg-q">Hvem er <span class="serif">du?</span></h2>
+      ${names ? `<ul class="lg-names">${names.map((n, i) => `<li style="--i:${i}"><button type="button" data-act="pick" data-id="${n.id}">${mono(n)}<span>${esc(n.name)}</span></button></li>`).join('')}</ul>`
         : '<div class="skel" style="margin-top:24px"></div>'}
-      ${sel ? `<form id="loginf" class="pw-step" autocomplete="on">
-        <input type="text" name="username" value="${esc(sel.name)}" autocomplete="username" hidden>
-        <div class="field"><label for="pw">${sel.has_password ? `Adgangskode for ${esc(sel.name)}` : `Vælg din adgangskode, ${esc(sel.name)}`}</label>
-          <input class="input" type="password" id="pw" required minlength="4" autocomplete="${sel.has_password ? 'current-password' : 'new-password'}">
-          ${sel.has_password ? '' : '<span class="hint">Mindst 4 tegn. Første gang du logger ind, bliver koden din.</span>'}</div>
-        ${sel.has_password ? '' : `<div class="field"><label for="pw2">Gentag adgangskode</label><input class="input" type="password" id="pw2" required minlength="4" autocomplete="new-password"></div>`}
-        <button class="btn btn-primary btn-lg" style="width:100%">Log ind <span class="arrow">→</span></button>
-        ${sel.has_password ? '<p class="small mute" style="margin-top:14px">Glemt koden? Bed Henrik K om at nulstille den.</p>' : ''}
-      </form>` : ''}
-    </div></section>`;
+    </div>`;
+  const pw = sel ? `<form id="loginf" class="lg-step lg-pw" autocomplete="on">
+      <button type="button" class="lg-back" data-act="unpick">← Ikke ${first}?</button>
+      <div class="lg-who">${mono(sel, 'mono-xl')}<div><div class="eyebrow">${sel.has_password ? 'Velkommen tilbage' : 'Første gang'}</div>
+        <h2 class="lg-q">Hej <span class="serif">${first}.</span></h2></div></div>
+      <input type="text" name="username" value="${esc(sel.name)}" autocomplete="username" hidden>
+      <div class="field"><label for="pw">${sel.has_password ? 'Din adgangskode' : 'Vælg en adgangskode'}</label>
+        <div class="lg-input"><input class="input" type="password" id="pw" required minlength="4" autocomplete="${sel.has_password ? 'current-password' : 'new-password'}" enterkeyhint="${sel.has_password ? 'go' : 'next'}"><button type="button" class="lg-eye" data-act="pwshow" aria-label="Vis adgangskode">Vis</button></div>
+        ${sel.has_password ? '' : '<span class="hint">Mindst 4 tegn. Koden bliver din fremover.</span>'}</div>
+      ${sel.has_password ? '' : `<div class="field"><label for="pw2">Gentag koden</label><input class="input" type="password" id="pw2" required minlength="4" autocomplete="new-password" enterkeyhint="go"></div>`}
+      <button class="btn btn-primary btn-lg lg-go">Log ind <span class="arrow">→</span></button>
+      ${sel.has_password ? '<p class="lg-help">Glemt koden? Bed Henrik K om at nulstille den.</p>' : ''}
+    </form>` : '';
+  return `<section class="lg">
+    <div class="lg-stage">
+      <div class="lg-brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#2440E6"/><path d="M3.5 11.5c7 4 18 4 25 0M3.5 20.5c7-4 18-4 25 0" stroke="#fff" stroke-width="1.6" fill="none"/></svg><span>Padel · Svendborg</span></div>
+      <div class="lg-floor">${loginCourt()}</div><span class="lg-ball" aria-hidden="true"></span>
+      <h1 class="lg-mark">De Blå<br><span class="serif">Mænd.</span></h1>
+      <p class="lg-tag">Træning, holdkampe og rangliste. Ét sted.</p>
+    </div>
+    <div class="lg-sheet${sel ? ' is-pw' : ''}">
+      <div class="lg-inner">${sel ? pw : pick}</div>
+      ${sponsors}
+    </div>
+  </section>`;
 }
 
 function vKampe() {
@@ -560,6 +578,7 @@ function render(quiet) {
   const routeChanged = h !== lastRoute; lastRoute = h;
   document.body.classList.toggle('no-anim', !!quiet && !routeChanged);
   let html, title = 'De Blå Mænd — Padel';
+  document.body.classList.toggle('is-login', !token);
   if (!token) {
     html = vLogin(); title = 'Log ind — De Blå Mænd';
     if (!names) rpc('padel_player_names').then(n => { names = n; render(true); }).catch(e => toast(e.message, true));
@@ -596,7 +615,9 @@ window.addEventListener('scroll', () => $('#head').classList.toggle('scrolled', 
 async function handle(el, e) {
   const a = el.dataset.act;
   if (a === 'pick') {
-    loginSel = +el.dataset.id; render(true); setTimeout(() => { const p = $('#pw'); if (p) { p.focus(); p.scrollIntoView({block:'center', behavior:'smooth'}); } }, 30); }
+    loginSel = +el.dataset.id; render(true); setTimeout(() => { const p = $('#pw'); if (p) p.focus({preventScroll:true}); }, 60); }
+  else if (a === 'unpick') { loginSel = null; render(true); }
+  else if (a === 'pwshow') { const p = $('#pw'), on = p.type === 'password'; p.type = on ? 'text' : 'password'; const p2 = $('#pw2'); if (p2) p2.type = p.type; el.textContent = on ? 'Skjul' : 'Vis'; el.setAttribute('aria-label', on ? 'Skjul adgangskode' : 'Vis adgangskode'); p.focus(); }
   else if (a === 'signup') {
     const mid = +el.dataset.m, s = el.dataset.s, cur = mine(mid);
     await act('padel_set_signup', {p_match_id: mid, p_status: cur === s ? '' : s}, cur === s ? 'Dit svar er fjernet' : `Gemt · ${STATUS[s]}`).catch(() => {});
