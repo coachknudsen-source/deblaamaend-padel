@@ -37,7 +37,10 @@ const STATUS = {ja:'Kan spille', maaske:'Måske', nej:'Kan ikke'};
 const STATUS_SHORT = {ja:'Kan', maaske:'Måske', nej:'Kan ikke'};
 const ini = n => { const w = String(n).trim().split(/\s+/); return (w[0][0] + (w[1] ? w[1][0] : (w[0][1] || ''))).toUpperCase(); };
 const TONES = ['#0E1525','#2440E6','#1F7A52','#9A6A12','#A83440','#5B4BC4','#0F7490','#6B7180'];
-const mono = (p, cls='') => p ? `<span class="mono ${cls}" style="--c:${TONES[p.id % TONES.length]}" aria-hidden="true">${esc(ini(p.name))}</span>` : '';
+// Spillernes avatarer (Henriks tegninger), én pr. spiller-id. Uden avatar vises initialer.
+const AV = new Set([1,2,3,4,5,6,7,8,9,10]);
+const avImg = p => p && AV.has(p.id) ? `<img src="assets/av/${p.id}.jpg" alt="" width="128" height="128" decoding="async">` : '';
+const mono = (p, cls='') => p ? (AV.has(p.id) ? `<span class="mono av ${cls}" aria-hidden="true">${avImg(p)}</span>` : `<span class="mono ${cls}" style="--c:${TONES[p.id % TONES.length]}" aria-hidden="true">${esc(ini(p.name))}</span>`) : '';
 const person = (p, extra='') => `<span class="person"${extra}>${mono(p)}<span>${esc(p.name)}</span></span>`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -792,7 +795,7 @@ document.addEventListener('input', e => {
 
 window.PADEL = {setData, notify, pushState, isIOS, isStandalone, 
   get D() { return D; }, get token() { return token; },
-  rpc, act, load, render, toast, esc, mono, person, plural, courtArt,
+  rpc, act, load, render, toast, esc, mono, avImg, hasAv: p => !!p && AV.has(p.id), person, plural, courtArt,
   dt, today, daysTo, relDay, longDate, MON, MONL, WD, WDL, TONES, ini, isAdmin, pl, active
 };
 idleCheck();

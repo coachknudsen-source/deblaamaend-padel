@@ -932,3 +932,14 @@ body.is-login{background:var(--ink)}
 .tfield:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 18%,transparent)}
 .tfield.empty{border-color:#F2C58A;background:#FFF8EE}
 .tfield input:disabled{color:var(--mute)}
+
+/* Spiller-avatarer */
+.mono.av,.tb.av,.pod-mono.av,.o-av{padding:0;overflow:hidden;background:#DCE6EF;border-radius:50%}
+.mono.av img,.tb.av img,.pod-mono.av img,.o-av img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.mono.av{box-shadow:0 0 0 1px var(--line)}
+.tb.av{box-shadow:0 1px 2px rgba(14,21,37,.18)}
+.o-av{width:22px;height:22px;flex:none;margin-left:-2px}
+.nav .me .mono.av{box-shadow:0 0 0 1.5px var(--line-2)}
+.nav .me[aria-current="page"] .mono.av{background:#DCE6EF;box-shadow:0 0 0 2px var(--blue)}
+.sport-badminton .nav .me[aria-current="page"] .mono.av{box-shadow:0 0 0 2px var(--court-deep)}
+.mono-xl.av{width:72px;height:72px}

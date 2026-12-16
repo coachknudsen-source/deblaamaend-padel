@@ -203,6 +203,7 @@ function persist(t) {
 
 /* ---------------- shared components ---------------- */
 function ball(p, size) {
+  if (P.hasAv(p)) return `<span class="tb av ${size || ''}" aria-hidden="true">${P.avImg(p)}</span>`;
   const c = P.TONES[p.id % P.TONES.length];
   return `<span class="tb ${size || ''}" style="--c:${c}" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="var(--ball)"/><path d="M3 14c9 5 25 5 34 0M3 26c9-5 25-5 34 0" stroke="#fff" stroke-width="1.6" fill="none" opacity=".9"/></svg><b>${esc(P.ini(p.name))}</b></span>`;
 }
@@ -220,7 +221,7 @@ function podium() {
   const names = rs => { const n = rs.map(r => esc(first(pl(r.p).name))); return n.length > 1 ? n.slice(0, -1).join(', ') + ' & ' + n[n.length - 1] : n[0]; };
   const step = n => {
     const rs = pd.steps[n];
-    const who = rs.length ? `<div class="pod-av${rs.length > 1 ? ' multi' : ''}">${rs.map(r => { const p = pl(r.p); return `<span class="pod-mono${p.id === meId ? ' me' : ''}" style="--c:${P.TONES[p.id % P.TONES.length]}">${esc(P.ini(p.name))}</span>`; }).join('')}</div>
+    const who = rs.length ? `<div class="pod-av${rs.length > 1 ? ' multi' : ''}">${rs.map(r => { const p = pl(r.p); return `<span class="pod-mono${p.id === meId ? ' me' : ''}${P.hasAv(p) ? ' av' : ''}" style="--c:${P.TONES[p.id % P.TONES.length]}">${P.hasAv(p) ? P.avImg(p) : esc(P.ini(p.name))}</span>`; }).join('')}</div>
       <div class="pod-name">${names(rs)}</div><div class="pod-pts num">${rs[0].pts} point${rs.length > 1 ? ' · delt' : ''}</div>`
       : '<div class="pod-av"><span class="pod-mono none">–</span></div><div class="pod-name pod-faint">Ingen</div><div class="pod-pts">&nbsp;</div>';
     return `<div class="pod-col p${n}"><div class="pod-who">${who}</div><div class="pod-block"><span class="serif">${n}</span></div></div>`;
@@ -353,7 +354,7 @@ function calRow(day, compact) {
       ${td.extra ? `<div class="cd-extra"><span class="tag">Ekstra træning</span><span>${fmtDay(day)}${td.time ? ` · kl. ${esc(td.time)}` : ''}${td.created_by ? ` · oprettet af ${esc(pl(td.created_by).name)}` : ''}</span>${td.created_by === me.id || P.isAdmin() ? `<button class="link small danger-link" data-act="t-canceltr" data-day="${day}">Aflys</button>` : ''}</div>` : ''}
       <div class="cd-top"><div class="cd-counts num"><span class="c-yes"><b>${yes.length}</b> tilmeldt</span><span class="c-no"><b>${no.length}</b> afbud</span><span class="c-none"><b>${missing.length}</b> mangler svar</span></div>
         <div class="rsvp" role="group" aria-label="Din tilmelding ${fmtDay(day)}">${signBtn(day, 'ja', mine)}${signBtn(day, 'nej', mine)}</div></div>
-      ${yes.length ? `<ol class="order">${yes.map((x, i) => `<li class="${x.player_id === me.id ? 'me' : ''}${td.beer === x.player_id ? ' has-beer' : ''}"><span class="n num">${i + 1}</span>${esc(pl(x.player_id).name)}${td.beer === x.player_id && C.pay ? `<span class="beer-icon" data-beer="${day}" title="Tager øl med">${BEER}</span>` : ''}${pl(x.player_id).guest ? ' <em>gæst</em>' : ''}${(P.isAdmin() || pl(x.player_id).guest) && x.player_id !== me.id ? `<button class="x" data-act="t-sign-other" data-day="${day}" data-p="${x.player_id}" data-s="" aria-label="Fjern ${esc(pl(x.player_id).name)}">×</button>` : ''}</li>`).join('')}</ol>` : ''}
+      ${yes.length ? `<ol class="order">${yes.map((x, i) => `<li class="${x.player_id === me.id ? 'me' : ''}${td.beer === x.player_id ? ' has-beer' : ''}"><span class="n num">${i + 1}</span>${P.hasAv(pl(x.player_id)) ? `<span class="o-av">${P.avImg(pl(x.player_id))}</span>` : ''}${esc(pl(x.player_id).name)}${td.beer === x.player_id && C.pay ? `<span class="beer-icon" data-beer="${day}" title="Tager øl med">${BEER}</span>` : ''}${pl(x.player_id).guest ? ' <em>gæst</em>' : ''}${(P.isAdmin() || pl(x.player_id).guest) && x.player_id !== me.id ? `<button class="x" data-act="t-sign-other" data-day="${day}" data-p="${x.player_id}" data-s="" aria-label="Fjern ${esc(pl(x.player_id).name)}">×</button>` : ''}</li>`).join('')}</ol>` : ''}
       ${beerRow(day, td, yes, me)}
       ${no.length ? `<div class="absent small mute">Afbud: ${no.map(x => esc(pl(x.player_id).name)).join(', ')}</div>` : ''}
       <div class="cd-tools">
