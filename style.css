@@ -943,3 +943,5 @@ body.is-login{background:var(--ink)}
 .nav .me[aria-current="page"] .mono.av{background:#DCE6EF;box-shadow:0 0 0 2px var(--blue)}
 .sport-badminton .nav .me[aria-current="page"] .mono.av{box-shadow:0 0 0 2px var(--court-deep)}
 .mono-xl.av{width:72px;height:72px}
+.av-note{margin:24px 0 0;padding:14px 18px;border-radius:16px;background:#FFF8EE;border:1px solid #F2C58A;color:#7A4A0E;font-size:15px;line-height:1.45}
+.av-note b{color:#5C360A}

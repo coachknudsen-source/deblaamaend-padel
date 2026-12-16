@@ -37,10 +37,13 @@ const STATUS = {ja:'Kan spille', maaske:'Måske', nej:'Kan ikke'};
 const STATUS_SHORT = {ja:'Kan', maaske:'Måske', nej:'Kan ikke'};
 const ini = n => { const w = String(n).trim().split(/\s+/); return (w[0][0] + (w[1] ? w[1][0] : (w[0][1] || ''))).toUpperCase(); };
 const TONES = ['#0E1525','#2440E6','#1F7A52','#9A6A12','#A83440','#5B4BC4','#0F7490','#6B7180'];
-// Spillernes avatarer (Henriks tegninger), én pr. spiller-id. Uden avatar vises initialer.
-const AV = new Set([1,2,3,4,5,6,7,8,9,10]);
-const avImg = p => p && AV.has(p.id) ? `<img src="assets/av/${p.id}.jpg" alt="" width="128" height="128" decoding="async">` : '';
-const mono = (p, cls='') => p ? (AV.has(p.id) ? `<span class="mono av ${cls}" aria-hidden="true">${avImg(p)}</span>` : `<span class="mono ${cls}" style="--c:${TONES[p.id % TONES.length]}" aria-hidden="true">${esc(ini(p.name))}</span>`) : '';
+// Avatarer (Henriks tegninger): players.avatar peger på assets/av/<avatar>.jpg. Spillerne har 1-10,
+// gæster får g1-g10 første gang de spiller (sker i databasen). Uden avatar vises initialer.
+const avOf = p => p && (p.avatar || (D && D.players && (D.players.find(x => x.id === p.id) || {}).avatar)) || '';
+const avImg = p => avOf(p) ? `<img src="assets/av/${esc(avOf(p))}.jpg" alt="" width="128" height="128" decoding="async">` : '';
+// Til admin: gæster uden avatar, fordi alle gæste-avatarer er brugt.
+const avNotice = () => isAdmin() && D && D.guests_no_av && D.guests_no_av.length ? `<div class="av-note" role="status"><b>Gæste-avatarerne er brugt op.</b> ${D.guests_no_av.map(esc).join(', ')} har ingen avatar endnu. Lav flere gæste-avatarer, så sætter Claude dem ind.</div>` : '';
+const mono = (p, cls='') => p ? (avOf(p) ? `<span class="mono av ${cls}" aria-hidden="true">${avImg(p)}</span>` : `<span class="mono ${cls}" style="--c:${TONES[p.id % TONES.length]}" aria-hidden="true">${esc(ini(p.name))}</span>`) : '';
 const person = (p, extra='') => `<span class="person"${extra}>${mono(p)}<span>${esc(p.name)}</span></span>`;
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -537,6 +540,7 @@ function vLineup(id) {
 function vAdmin() {
   return `<div class="wrap view">
     <section class="hero" style="grid-template-columns:1fr"><div><div class="eyebrow">Admin</div><h1 class="display" style="margin-top:18px">Styr<br><span class="serif">sæsonen.</span></h1></div></section>
+    ${avNotice()}
     <div class="admin-grid section">
       <section>
         <div class="section-head"><h2 class="h2">Kampe</h2><a class="btn btn-blue btn-sm" href="#/admin/ny">Opret kamp</a></div>
@@ -795,7 +799,7 @@ document.addEventListener('input', e => {
 
 window.PADEL = {setData, notify, pushState, isIOS, isStandalone, 
   get D() { return D; }, get token() { return token; },
-  rpc, act, load, render, toast, esc, mono, avImg, hasAv: p => !!p && AV.has(p.id), person, plural, courtArt,
+  rpc, act, load, render, toast, esc, mono, avImg, avNotice, hasAv: p => !!avOf(p), person, plural, courtArt,
   dt, today, daysTo, relDay, longDate, MON, MONL, WD, WDL, TONES, ini, isAdmin, pl, active
 };
 idleCheck();

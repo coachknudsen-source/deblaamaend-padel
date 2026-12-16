@@ -256,6 +256,7 @@ function vHome() {
       <div><div class="eyebrow">${C.eyebrow}</div><h1 class="display" style="margin-top:18px">${C.title}</h1></div>
       <div class="hero-meta">${nextCard()}</div>
     </section>
+    ${C.pay ? P.avNotice() : ''}
     ${runningBanner()}
     ${pushPrompt()}
     <section class="section" style="margin-top:56px">${podium()}</section>
