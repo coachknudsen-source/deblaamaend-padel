@@ -11,7 +11,7 @@ if (/[?&]logud\b/.test(location.search)) { localStorage.removeItem(TK); localSto
 let token = localStorage.getItem(TK);
 let D = null;          // server data
 const LAST = 'dbm-last-name'; // navnet der sidst loggede ind på enheden (ikke hemmeligt)
-let loginErr = '', loginQ = null;
+let loginErr = '', loginQ = null, trOpen = null;
 let loginSel = null;   // chosen player on login
 let LU = null;         // lineup editor state
 let lastRoute = null;
@@ -526,10 +526,13 @@ function vAdmin() {
       </section>
       <section>
         <div class="section-head"><h2 class="h2">Truppen</h2><span class="mute small">${D.players.filter(p => p.active && !p.guest && p.has_password).length} af ${D.players.filter(p => p.active && !p.guest).length} har logget ind</span></div>
-        <ul class="list">${D.players.map(p => `<li style="${p.active ? '' : 'opacity:.5'}"><div class="grow" style="display:flex;align-items:center;gap:12px">${mono(p)}<div><b>${esc(p.name)}${p.active && !p.guest ? (p.has_password ? ' <span class="li-st on">Logget ind</span>' : ' <span class="li-st">Ikke logget ind</span>') : ''}</b>${!p.active ? '<span>Inaktiv</span>' : p.guest ? '<span>Gæst</span>' : p.id === D.me.id ? '<span>Admin</span>' : ''}</div></div>
-          ${p.id !== D.me.id && p.has_password && !p.guest ? `<button class="btn btn-sm btn-ghost" data-act="resetpw" data-p="${p.id}">Nulstil kode</button>` : ''}
-          <span class="sport-tg" role="group" aria-label="Adgang for ${esc(p.name)}">${[['padel','Padel'],['badminton','Badminton']].map(([k, t]) => `<button type="button" aria-pressed="${sp(p).includes(k)}" data-act="sport" data-p="${p.id}" data-s="${k}">${t}</button>`).join('')}${p.id !== D.me.id && !p.guest ? `<button type="button" aria-pressed="${!!p.can_matches}" data-act="canmatch" data-p="${p.id}" title="Må oprette og redigere kampe">Opretter kampe</button>` : ''}</span>
-          ${p.id !== D.me.id ? `<button class="btn btn-sm" data-act="toggleactive" data-p="${p.id}" data-a="${p.active ? 0 : 1}">${p.active ? 'Deaktivér' : 'Aktivér'}</button>` : ''}</li>`).join('')}</ul>
+        <ul class="tr-list">${D.players.map(p => { const me = p.id === D.me.id, open = trOpen === p.id;
+          return `<li class="${p.active ? '' : 'off'}${open ? ' open' : ''}">
+          <div class="tr-row">${mono(p)}<div class="tr-name"><b>${p.active && !p.guest ? `<span class="tr-dot${p.has_password ? ' on' : ''}" title="${p.has_password ? 'Logget ind' : 'Ikke logget ind'}"></span>` : ''}${esc(p.name)}</b><span>${!p.active ? 'Inaktiv' : p.guest ? 'Gæst' : me ? 'Admin · logget ind' : p.has_password ? 'Logget ind' : 'Ikke logget ind endnu'}</span></div>
+            <span class="tr-tg" role="group" aria-label="Adgang for ${esc(p.name)}">${[['padel','Padel'],['badminton','Badm.']].map(([k, t]) => `<button type="button" aria-pressed="${sp(p).includes(k)}" data-act="sport" data-p="${p.id}" data-s="${k}" aria-label="${k === 'padel' ? 'Padel' : 'Badminton'}">${t}</button>`).join('')}${!me && !p.guest ? `<button type="button" aria-pressed="${!!p.can_matches}" data-act="canmatch" data-p="${p.id}" aria-label="Opretter kampe" title="Må oprette og redigere kampe">Kampe</button>` : ''}</span>
+            ${me ? '<span class="tr-more-sp"></span>' : `<button type="button" class="tr-more" data-act="trmore" data-p="${p.id}" aria-expanded="${open}" aria-label="Flere valg for ${esc(p.name)}"><span></span><span></span><span></span></button>`}</div>
+          ${open ? `<div class="tr-actions">${p.has_password && !p.guest ? `<button class="btn btn-sm btn-ghost" data-act="resetpw" data-p="${p.id}">Nulstil kode</button>` : ''}<button class="btn btn-sm" data-act="toggleactive" data-p="${p.id}" data-a="${p.active ? 0 : 1}">${p.active ? 'Deaktivér' : 'Aktivér'}</button></div>` : ''}
+          </li>`; }).join('')}</ul>
         <form id="addpf" class="inline-form"><label class="sr" for="np">Ny spiller</label><input class="input" id="np" name="name" placeholder="Navn på ny spiller" maxlength="30" required><button class="btn btn-primary" style="height:48px">Tilføj</button></form>
       </section>
     </div>
@@ -633,7 +636,8 @@ window.addEventListener('scroll', () => $('#head').classList.toggle('scrolled', 
 
 async function handle(el, e) {
   const a = el.dataset.act;
-  if (a === 'unpick') { loginSel = null; loginErr = ''; render(true); setTimeout(() => { const w = $('#who'); if (w) { w.focus({preventScroll:true}); w.select(); } }, 60); }
+  if (a === 'trmore') { const id = +el.dataset.p; trOpen = trOpen === id ? null : id; render(true); }
+  else if (a === 'unpick') { loginSel = null; loginErr = ''; render(true); setTimeout(() => { const w = $('#who'); if (w) { w.focus({preventScroll:true}); w.select(); } }, 60); }
   else if (a === 'pwshow') { const p = $('#pw'), on = p.type === 'password'; p.type = on ? 'text' : 'password'; const p2 = $('#pw2'); if (p2) p2.type = p.type; el.textContent = on ? 'Skjul' : 'Vis'; el.setAttribute('aria-label', on ? 'Skjul adgangskode' : 'Vis adgangskode'); p.focus(); }
   else if (a === 'signup') {
     const mid = +el.dataset.m, s = el.dataset.s, cur = mine(mid);

@@ -23,6 +23,7 @@ const courtName = k => C.courts[k];
 
 /* ---------------- local state ---------------- */
 const S = {
+  open: {},             // fremtidige træninger der er foldet ud
   setup: null,          // setup form state
   tcache: {},           // tournament id -> {id, day, status, state}
   sel: null,            // selected player (racket) in play view
@@ -259,7 +260,7 @@ function vHome() {
     <section class="section" style="margin-top:56px">${podium()}</section>
     <section class="section">${subnav(C.base + '')}
       ${C.extra ? addTraining() : ''}
-      <ol class="cal">${days.map(calRow).join('')}</ol>
+      <ol class="cal">${days.map((d, i) => calRow(d, i >= 2 && !S.open[d] && !location.hash.endsWith('/dag/' + d))).join('')}</ol>
     </section>
   </div>`;
 }
@@ -329,7 +330,7 @@ function flyBeer(day, from) {
   ghost.animate([{transform: 'translate(0,0) rotate(0) scale(1)'}, {transform: `translate(${dx / 2}px,${lift}px) rotate(-18deg) scale(1.25)`, offset: .5}, {transform: `translate(${dx}px,${dy}px) rotate(0) scale(${s})`}],
     {duration: 650, easing: 'cubic-bezier(.3,.7,.2,1)'}).onfinish = () => { ghost.remove(); to.style.opacity = ''; to.animate([{transform: 'scale(1.35)'}, {transform: 'scale(1)'}], {duration: 260, easing: 'ease-out'}); };
 }
-function calRow(day) {
+function calRow(day, compact) {
   const d = dt(day), td = tday(day), s = tsign(day), me = D().me, mine = tstatus(day, me.id);
   const yes = s.filter(x => x.status === 'ja'), no = s.filter(x => x.status === 'nej');
   const answered = new Set(s.map(x => x.player_id)); const missing = team().filter(p => !answered.has(p.id));
@@ -337,6 +338,15 @@ function calRow(day) {
   const opts = (slot) => { const cur = (bk.find(b => b.slot === slot) || {}).player_id;
     return `<select class="mini-select" data-tbook="${day}" data-slot="${slot}" aria-label="Bane booket af, plads ${slot}"><option value="">${slot === 1 ? 'Booket af…' : '+ booker 2'}</option>${team().map(p => `<option value="${p.id}" ${cur === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`; };
   const others = P.isAdmin() ? all().filter(p => !answered.has(p.id) && p.id !== me.id) : all().filter(p => p.guest && !answered.has(p.id));
+  if (compact) return `<li class="cd cd-compact ${booked ? 'booked' : 'unbooked'}" id="cd-${day}">
+    <div class="cd-icon"><span class="w">${WD[d.getDay()]}</span><span class="d num">${d.getDate()}</span><span class="m">${MON[d.getMonth()]}</span></div>
+    <div class="cd-main">
+      ${td.extra ? `<div class="cd-extra"><span class="tag">Ekstra træning</span><span>${td.time ? `kl. ${esc(td.time)}` : ''}</span></div>` : ''}
+      <div class="cd-top"><div class="cd-counts num"><span class="c-yes"><b>${yes.length}</b> tilmeldt</span>${no.length ? `<span class="c-no"><b>${no.length}</b> afbud</span>` : ''}${booked ? `<span class="c-none">${Object.keys(C.courts).filter(k => td[k]).map(courtName).join(' og ')}</span>` : ''}</div>
+        <div class="rsvp" role="group" aria-label="Din tilmelding ${fmtDay(day)}">${signBtn(day, 'ja', mine)}${signBtn(day, 'nej', mine)}</div></div>
+      <button type="button" class="cd-more" data-act="t-open" data-day="${day}" aria-expanded="false">Vis tilmeldte og booking</button>
+    </div>
+  </li>`;
   return `<li class="cd ${booked ? 'booked' : 'unbooked'}" id="cd-${day}">
     <div class="cd-icon" title="${booked ? 'Bane booket' : 'Husk at booke bane'}"><span class="w">${WD[d.getDay()]}</span><span class="d num">${d.getDate()}</span><span class="m">${MON[d.getMonth()]}</span></div>
     <div class="cd-main">
@@ -598,6 +608,7 @@ async function handle(el) {
   }
   else if (a === 't-court') { const day = el.dataset.day, c = el.dataset.c, on = el.getAttribute('aria-pressed') !== 'true';
     await P.act('padel_training_court', {p_day: day, p_court: c, p_on: on}, on ? C.bookedTxt([courtName(c)]) : 'Booking fjernet').catch(() => {}); }
+  else if (a === 't-open') { S.open[el.dataset.day] = 1; P.render(true); }
   else if (a === 't-beer') {
     const day = el.dataset.day, take = !!el.dataset.take, src = document.querySelector(`[data-beer="${day}"]`), from = src && src.getBoundingClientRect();
     const ok = await P.act('padel_training_beer', {p_day: day, p_take: take}, take ? 'Du tager øl med. Skål!' : 'Øllen er ledig igen').then(() => true).catch(() => false);

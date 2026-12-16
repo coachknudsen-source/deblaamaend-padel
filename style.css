@@ -880,3 +880,33 @@ body.is-login{background:var(--ink)}
 .beer-take:active{transform:scale(.97)}
 .beer-ghost{position:fixed;z-index:60;pointer-events:none;display:block;filter:drop-shadow(0 6px 10px rgba(14,21,37,.25))}
 .small.linkbtn{font-size:13px}
+
+/* foldede træninger langt ude */
+.cd-compact{padding:var(--s4) 0}
+.cd-compact .cd-icon{transform:scale(.86);transform-origin:top left}
+.cd-more{appearance:none;border:0;background:none;padding:10px 0 2px;font:500 13px var(--sans);color:var(--mute);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.cd-more:after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px)}
+.cd-more:hover{color:var(--ink)}
+
+/* truppen: én linje pr. spiller */
+.tr-legend{display:flex;align-items:center;gap:6px;margin:-8px 0 8px}
+.tr-legend .tr-dot+*{margin-right:10px}
+.tr-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--line-2);flex:none;margin-right:8px;vertical-align:1px}
+.tr-dot.on{background:var(--yes);box-shadow:0 0 0 3px var(--yes-wash)}
+.tr-legend .tr-dot{margin-right:0}
+.tr-list{list-style:none;margin:0;padding:0}
+.tr-list li{border-bottom:1px solid var(--line)}
+.tr-list li.off .tr-row{opacity:.5}
+.tr-row{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 0}
+.tr-name{flex:1;min-width:0}
+.tr-name b{display:flex;align-items:center;font-weight:600;font-size:15px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr-name span{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr-tg{display:inline-flex;padding:2px;background:var(--paper-2);border-radius:var(--pill);flex:none}
+.tr-tg button{appearance:none;border:0;background:none;font:500 12px var(--sans);color:var(--mute);padding:0 9px;height:32px;border-radius:var(--pill);cursor:pointer}
+.tr-tg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.tr-more,.tr-more-sp{width:36px;height:36px;flex:none}
+.tr-more{appearance:none;border:0;background:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+.tr-more span{width:4px;height:4px;border-radius:50%;background:var(--ink-2)}
+.tr-more:hover,.tr-list li.open .tr-more{background:var(--paper-2)}
+.tr-actions{display:flex;gap:8px;justify-content:flex-end;padding:0 0 12px;animation:rise .25s var(--ease) both}
+@media (max-width:380px){.tr-tg button{padding:0 7px;font-size:11px}.tr-row .mono{display:none}}
