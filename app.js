@@ -461,9 +461,25 @@ function vAdmin() {
   </div>`;
 }
 
+function vPhone() {
+  return `<div class="wrap view">
+    <section class="ts-hero"><div class="eyebrow">Velkommen, ${esc(D.me.name.split(' ')[0])}</div><h1 class="display" style="margin-top:18px">Dit<br><span class="serif">mobilnummer.</span></h1></section>
+    <form id="phonef" class="mf" style="max-width:520px">
+      <p class="lead" style="margin:0 0 24px">Når du booker en bane, kan de andre betale dig direkte på MobilePay. Nummeret ses kun af holdet.</p>
+      <label class="bk-f" style="padding:16px 18px"><span>Mobilnummer</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Fx 20 30 40 50" maxlength="16" required></label>
+      <div class="mf-actions" style="border:0;padding-top:20px"><button class="btn btn-primary btn-lg">Gem nummer <span class="arrow">→</span></button><button type="button" class="link small" style="appearance:none;border:0;background:none;cursor:pointer;color:var(--mute);font:500 14px var(--sans)" data-act="phone-skip">Spring over for nu</button></div>
+    </form>
+  </div>`;
+}
+
 function vProfil() {
   return `<div class="wrap view">
     <section class="hero" style="grid-template-columns:1fr"><div><div class="eyebrow">Din profil</div><h1 class="display" style="margin-top:18px">${esc(D.me.name.split(' ')[0])}<span class="serif">.</span></h1></div></section>
+    <form id="phonef" class="form section" style="margin-top:48px">
+      <div class="section-head" style="margin-bottom:24px"><h2 class="h2">Mobilnummer</h2></div>
+      <div class="field"><label for="ph">Bruges til MobilePay, når du booker</label><input class="input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" value="${esc(D.me.phone || '')}" placeholder="Fx 20 30 40 50"></div>
+      <div class="actions"><button class="btn btn-lg">Gem nummer</button></div>
+    </form>
     <form id="pwf" class="form section" style="margin-top:48px">
       <div class="section-head" style="margin-bottom:24px"><h2 class="h2">Skift adgangskode</h2></div>
       <input type="text" name="username" value="${esc(D.me.name)}" autocomplete="username" hidden>
@@ -495,6 +511,7 @@ function render(quiet) {
     if (!names) rpc('padel_player_names').then(n => { names = n; render(true); }).catch(e => toast(e.message, true));
   } else if (h === '#/login') { location.replace('#/traening'); return; }
   else if (!D) html = '<div class="wrap"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>';
+  else if (!D.me.phone && !sessionStorage.getItem('dbm-phone-skip') && h !== '#/profil') { html = vPhone(); title = 'Mobilnummer — De Blå Mænd'; }
   else if (!hasPadel() && !h.startsWith('#/badminton') && h !== '#/profil') { location.replace('#/badminton'); return; }
   else {
     let m;
@@ -561,6 +578,7 @@ async function handle(el, e) {
     if (!el.dataset.confirm) { el.dataset.confirm = 1; el.textContent = 'Bekræft nulstilling'; return; }
     await act('padel_update_player', {p_player_id: +el.dataset.p, p_name: null, p_active: null, p_reset_password: true}, 'Koden er nulstillet. Spilleren vælger en ny ved næste login.').catch(() => {});
   }
+  else if (a === 'phone-skip') { sessionStorage.setItem('dbm-phone-skip', '1'); render(); }
   else if (a === 'sport') {
     const p = pl(+el.dataset.p), k = el.dataset.s, cur = sp(p), next = cur.includes(k) ? cur.filter(x => x !== k) : cur.concat(k);
     if (!next.length) { toast('En spiller skal have mindst én sport', true); return; }
@@ -585,7 +603,7 @@ document.addEventListener('change', e => {
 async function doLogin(id, pw) {
   const r = await rpc('padel_login', {p_player_id: id, p_password: pw});
   if (r && r.error) throw new Error(r.error);
-  token = r.token; localStorage.setItem(TK, token); loginSel = null; lastTouch = 0; touch();
+  token = r.token; localStorage.setItem(TK, token); loginSel = null; sessionStorage.removeItem('dbm-phone-skip'); lastTouch = 0; touch();
   toast(r.first ? `Velkommen, ${r.name.split(' ')[0]}. Din kode er gemt.` : `Velkommen, ${r.name.split(' ')[0]}`);
   if (!location.hash || location.hash === '#/traening') render(); else location.hash = '#/traening';
   await load();
@@ -599,6 +617,8 @@ document.addEventListener('submit', async e => {
       const pw2 = $('#pw2');
       if (pw2 && pw2.value !== $('#pw').value) { toast('De to adgangskoder er ikke ens', true); return; }
       await doLogin(loginSel, $('#pw').value);
+    } else if (f.id === 'phonef') {
+      await act('padel_set_phone', {p_phone: fd.phone || ''}, fd.phone ? 'Dit mobilnummer er gemt' : 'Nummeret er fjernet');
     } else if (f.id === 'matchf') {
       const id = (location.hash.match(/kamp\/(\d+)/) || [])[1];
       const mid = await act('padel_save_match', {p_match: {...fd, id: id ? +id : null, home: fd.home === 'true'}}, id ? 'Kampen er opdateret' : 'Kampen er oprettet');
