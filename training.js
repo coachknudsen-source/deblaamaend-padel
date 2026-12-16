@@ -211,7 +211,10 @@ function subnav(cur) {
 }
 function podium() {
   const pd = lastPodium();
-  if (!pd) return `<div class="podium-empty"><span class="serif">Skamlen venter</span><span class="mute small">Top 3 fra seneste træning vises her, når den første turnering er gemt.</span></div>`;
+  if (!pd) return `<div class="pod pod-empty" aria-label="Skamlen er tom">
+    <div class="pod-head"><div><div class="eyebrow">Skamlen</div><div class="pod-day">Venter på første turnering</div></div><a class="more" href="${C.base}/ny">Byg turnering →</a></div>
+    <div class="pod-steps">${[2, 1, 3].map(n => `<div class="pod-col p${n}"><div class="pod-who"><div class="pod-av"><span class="pod-mono none">?</span></div><div class="pod-name pod-faint">Ledig</div><div class="pod-pts">&nbsp;</div></div><div class="pod-block"><span class="serif">${n}</span></div></div>`).join('')}</div>
+  </div>`;
   const meId = D().me.id;
   const names = rs => { const n = rs.map(r => esc(first(pl(r.p).name))); return n.length > 1 ? n.slice(0, -1).join(', ') + ' & ' + n[n.length - 1] : n[0]; };
   const step = n => {
