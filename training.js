@@ -257,7 +257,7 @@ function bookingBox(day, td, yes, bk) {
   if (per && booker && meIn && !iAmBooker) {
     const me_paid = paid.has(me.id);
     pay = `<div class="bk-pay ${me_paid ? 'done' : ''}"><div class="bk-pay-t"><b>${me_paid ? 'Du har betalt' : `Betal ${esc(first(booker.name))} ${per} kr.`}</b><span>${phone ? `MobilePay <span class="num">${esc(phone)}</span>` : `${esc(first(booker.name))} har ikke tilføjet sit MobilePay-nummer endnu`}</span></div>
-      <div class="bk-act">${phone && !me_paid ? `<a class="btn btn-sm btn-mp" href="mobilepay://" data-act="t-copy" data-txt="${esc(phone)}" data-open="1">Åbn MobilePay</a>` : ''}<button class="btn btn-sm ${me_paid ? 'btn-ghost' : ''}" data-act="t-paid" data-day="${day}" data-p="${me.id}" data-v="${!me_paid}">${me_paid ? 'Fortryd' : 'Jeg har betalt'}</button></div></div>`;
+      <div class="bk-act">${phone && !me_paid ? `<a class="btn btn-sm btn-mp" href="mobilepay://" data-act="t-copy" data-txt="${esc(phone)}" data-amt="${per}" data-open="1">MobilePay ${per} kr.</a><button class="btn btn-sm" data-act="t-copy" data-txt="${per}" data-what="Beløbet">Kopiér beløb</button>` : ''}<button class="btn btn-sm ${me_paid ? 'btn-ghost' : ''}" data-act="t-paid" data-day="${day}" data-p="${me.id}" data-v="${!me_paid}">${me_paid ? 'Fortryd' : 'Jeg har betalt'}</button></div></div>`;
   }
   if (per && (iAmBooker || P.isAdmin()) && payers.length) {
     const nPaid = payers.filter(id => paid.has(id)).length;
@@ -537,8 +537,8 @@ async function handle(el) {
   else if (a === 't-paid') await P.act('padel_training_paid', {p_day: el.dataset.day, p_player_id: +el.dataset.p, p_paid: el.dataset.v === 'true'}, el.dataset.v === 'true' ? 'Markeret som betalt' : 'Markering fjernet').catch(() => {});
   else if (a === 't-copy') {
     const txt = el.dataset.txt; try { await navigator.clipboard.writeText(txt); } catch (_) {}
-    if (el.dataset.open) { P.toast(`Nummeret ${txt} er kopieret. MobilePay åbner.`); location.href = 'mobilepay://'; }
-    else P.toast('Kopieret');
+    if (el.dataset.open) { P.toast(`Nummeret er kopieret. Sæt det ind i MobilePay og skriv ${el.dataset.amt} kr.`); setTimeout(() => { location.href = 'mobilepay://'; }, 600); }
+    else P.toast(`${el.dataset.what || 'Teksten'} er kopieret`);
   }
   else if (a === 't-del') {
     if (!el.dataset.confirm) { el.dataset.confirm = 1; el.textContent = 'Tryk igen for at slette'; return; }
