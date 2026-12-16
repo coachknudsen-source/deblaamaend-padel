@@ -22,3 +22,6 @@
 -- padel_push_service_role_grants (16. dec): edge-funktionen padel-push kører som service_role,
 -- som manglede SELECT på padel_-tabellerne (alle kald gav 401). Giver select på de tabeller den læser,
 -- insert på padel_push_log og update(active) på padel_push_subs. anon/authenticated har stadig ingen rettigheder.
+
+-- padel_calendar_feed (16. dec): padel_cal_tokens (hemmelig kalendernøgle pr. spiller, kun læseadgang til ICS-feedet,
+-- kan ikke bruges til login) + padel_cal_link(p_token, p_reset). Edge-funktion padel-cal (verify_jwt false) serverer feedet.

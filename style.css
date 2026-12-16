@@ -424,6 +424,7 @@ body.is-login{background:var(--ink)}
 
 /* calendar */
 .cal{list-style:none;margin:0;padding:0}
+.cd-focus{background:linear-gradient(90deg,transparent,var(--blue-wash) 12%,var(--blue-wash) 88%,transparent);transition:background .6s}
 .cd{display:grid;grid-template-columns:76px 1fr;gap:var(--s5);padding:var(--s5) 0;border-bottom:1px solid var(--line);animation:rise .5s var(--ease) both}
 .cd-icon{width:76px;border-radius:14px;overflow:hidden;text-align:center;background:var(--surface);box-shadow:0 0 0 1.5px var(--c,#F2A93B);--c:#E0952A;align-self:start}
 .cd.booked .cd-icon{--c:var(--yes)}
@@ -844,3 +845,4 @@ body.is-login{background:var(--ink)}
 .push-prompt span{font-size:13px;color:var(--ink-2)}
 .push-prompt .icon{background:transparent;border-color:transparent}
 .bk-links{display:inline-flex;gap:14px}
+.linkbtn{appearance:none;border:0;background:none;padding:0;font:inherit;color:var(--blue);text-decoration:underline;text-underline-offset:3px;cursor:pointer}

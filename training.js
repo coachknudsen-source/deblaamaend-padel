@@ -303,7 +303,7 @@ function calRow(day) {
   const opts = (slot) => { const cur = (bk.find(b => b.slot === slot) || {}).player_id;
     return `<select class="mini-select" data-tbook="${day}" data-slot="${slot}" aria-label="Bane booket af, plads ${slot}"><option value="">${slot === 1 ? 'Booket af…' : '+ booker 2'}</option>${team().map(p => `<option value="${p.id}" ${cur === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`; };
   const others = P.isAdmin() ? all().filter(p => !answered.has(p.id) && p.id !== me.id) : all().filter(p => p.guest && !answered.has(p.id));
-  return `<li class="cd ${booked ? 'booked' : 'unbooked'}">
+  return `<li class="cd ${booked ? 'booked' : 'unbooked'}" id="cd-${day}">
     <div class="cd-icon" title="${booked ? 'Bane booket' : 'Husk at booke bane'}"><span class="w">${WD[d.getDay()]}</span><span class="d num">${d.getDate()}</span><span class="m">${MON[d.getMonth()]}</span></div>
     <div class="cd-main">
       ${td.extra ? `<div class="cd-extra"><span class="tag">Ekstra træning</span><span>${fmtDay(day)}${td.time ? ` · kl. ${esc(td.time)}` : ''}${td.created_by ? ` · oprettet af ${esc(pl(td.created_by).name)}` : ''}</span>${td.created_by === me.id || P.isAdmin() ? `<button class="link small danger-link" data-act="t-canceltr" data-day="${day}">Aflys</button>` : ''}</div>` : ''}
@@ -522,6 +522,12 @@ let pending = null;
 function view(h) {
   let m;
   if (h === C.base + '' || h === C.base + '/') return vHome();
+  if ((m = h.match(/\/dag\/(\d{4}-\d{2}-\d{2})$/)) && h.startsWith(C.base + '/dag/')) {
+    // Dybt link fra advisering eller kalender: vis kalenderen og hop til dagen.
+    const day = m[1];
+    if (S.deep !== h) { S.deep = h; setTimeout(() => { const el = document.getElementById('cd-' + day); if (el) { el.scrollIntoView({block: 'center'}); el.classList.add('cd-focus'); setTimeout(() => el.classList.remove('cd-focus'), 2600); } }, 80); }
+    return vHome();
+  }
   if (h === C.base + '/rangliste') return vRank('point');
   if (h === C.base + '/rangliste/flittigste') return vRank('flittigste');
   if (h === C.base + '/spillere') return vPlayers();

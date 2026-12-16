@@ -39,6 +39,7 @@ Deno.serve(async (req) => {
       if (!td || !td.extra) return json({ error: "Træningen findes ikke" }, 404);
       recipients = padel.filter((p) => p.id !== me.id).map((p) => p.id);
       title = "Ekstra padeltræning";
+      url = `#/traening/dag/${R}`;
       body = `${first(me.name)} har oprettet træning ${fmt(R)}${td.start_time ? " kl. " + td.start_time : ""}. Er du med?`;
     } else if (event === "match_created" || event === "lineup_published") {
       if (!(me.is_admin || (event === "match_created" && me.can_matches))) return json({ error: "Ingen adgang" }, 403);

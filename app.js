@@ -546,6 +546,7 @@ function vProfil() {
   return `<div class="wrap view">
     <section class="hero" style="grid-template-columns:1fr"><div><div class="eyebrow">Din profil</div><h1 class="display" style="margin-top:18px">${esc(D.me.name.split(' ')[0])}<span class="serif">.</span></h1></div></section>
     ${pushBox(pushCache || 'off')}
+    ${calBox()}
     <form id="phonef" class="form section" style="margin-top:48px">
       <div class="section-head" style="margin-bottom:24px"><h2 class="h2">Mobilnummer</h2></div>
       <div class="field"><label for="ph">Bruges til MobilePay, når du booker</label><input class="input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" value="${esc(D.me.phone || '')}" placeholder="Fx 20 30 40 50"></div>
@@ -559,6 +560,20 @@ function vProfil() {
       <div class="actions"><button class="btn btn-primary btn-lg">Gem ny kode</button><button type="button" class="btn btn-lg btn-ghost" data-act="logout">Log ud</button></div>
     </form>
   </div>`;
+}
+/* Kalenderabonnement: personligt, hemmeligt link (kan ikke bruges til at logge ind). */
+let calKey = null;
+const calHttps = k => `${C.url}/functions/v1/padel-cal?k=${k}`;
+function calBox() {
+  const name = hasPadel() ? 'træninger og kampe' : 'badmintontræninger';
+  return `<section class="section push-box" style="margin-top:48px"><div class="section-head" style="margin-bottom:16px"><h2 class="h2">Kalender</h2></div>
+    <p class="small mute" style="margin:0 0 16px;max-width:52ch">Få alle ${name} ind i telefonens kalender. De opdaterer sig selv, og hver aftale har et link direkte til tilmeldingen.</p>
+    <div class="actions">${isIOS() || !/Android/.test(navigator.userAgent) ? '<button class="btn btn-blue btn-lg" data-act="cal-ios">Tilføj til kalender</button>' : ''}<button class="btn ${isIOS() ? '' : 'btn-blue btn-lg'}" data-act="cal-google">Google Kalender</button><button class="btn btn-ghost" data-act="cal-copy">Kopiér link</button></div>
+    ${calKey ? '<p class="small mute" style="margin:14px 0 0">Linket er personligt. Del det ikke. <button class="linkbtn" data-act="cal-reset">Lav et nyt link</button> hvis det er kommet ud.</p>' : ''}</section>`;
+}
+async function getCalKey(reset) {
+  if (!calKey || reset) calKey = await rpc('padel_cal_link', {p_token: token, p_reset: !!reset});
+  return calKey;
 }
 const notFound = () => `<div class="wrap view"><div class="empty section"><span class="serif">Siden findes ikke</span><a class="link" href="#/traening">Til forsiden</a></div></div>`;
 
@@ -657,6 +672,18 @@ async function handle(el, e) {
   else if (a === 'push-on') { el.disabled = true; try { await enablePush(); } catch (e) { toast(e.message || 'Kunne ikke slå adviseringer til', true); } pushCache = null; refreshPush(); }
   else if (a === 'push-off') { await disablePush(); pushCache = null; refreshPush(); }
   else if (a === 'push-test') { const r = await notify('test', 'x'); toast(r.sent ? 'Testbeskeden er sendt' : (r.error || r.note || 'Ingen telefoner modtog beskeden'), !r.sent); }
+  else if (a === 'cal-ios' || a === 'cal-google' || a === 'cal-copy' || a === 'cal-reset') {
+    // Åbn et vindue med det samme (inden await), så telefonen ikke blokerer det som pop-up.
+    const w = a === 'cal-google' ? window.open('', '_blank') : null;
+    try {
+      const k = await getCalKey(a === 'cal-reset'), https = calHttps(k), webcal = https.replace(/^https:/, 'webcal:');
+      if (a === 'cal-ios') location.href = webcal;
+      else if (a === 'cal-google') { const u = 'https://calendar.google.com/calendar/r?cid=' + encodeURIComponent(webcal); if (w) w.location = u; else location.href = u; }
+      else if (a === 'cal-copy') { await navigator.clipboard.writeText(https).then(() => toast('Kalenderlinket er kopieret'), () => prompt('Kopiér linket', https)); }
+      else toast('Du har fået et nyt link. Det gamle virker ikke længere, så tilføj kalenderen igen.');
+      render(true);
+    } catch (err) { if (w) w.close(); toast(err.message || 'Kunne ikke hente kalenderlinket', true); }
+  }
   else if (a === 'push-hide') { localStorage.setItem('dbm-push-hide', '1'); render(true); }
   else if (a === 'canmatch') { const p = pl(+el.dataset.p), on = !p.can_matches; await act('padel_player_matches', {p_player_id: p.id, p_on: on}, on ? `${p.name} kan nu oprette kampe` : `${p.name} kan ikke længere oprette kampe`).catch(() => {}); }
   else if (a === 'phone-skip') { sessionStorage.setItem('dbm-phone-skip', '1'); render(); }
