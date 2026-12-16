@@ -587,7 +587,7 @@ function render(quiet) {
   else if (!hasPadel() && !h.startsWith('#/badminton') && h !== '#/profil') { location.replace('#/badminton'); return; }
   else {
     let m;
-    if (h.startsWith('#/badminton') && hasBad() && window.Badminton) { html = window.Badminton.view(h); title = 'Badminton — De Blå Mænd'; }
+    if (h.startsWith('#/badminton') && hasBad() && window.Badminton) { html = window.Badminton.view(h); title = 'Badminton — Mandags Fjer'; }
     else if ((m = h.match(/^#\/kamp\/(\d+)$/))) { html = vKamp(+m[1]); const x = D.matches.find(y => y.id === +m[1]); if (x) title = `${x.opponent} — De Blå Mænd`; }
     else if (h.startsWith('#/traening') && window.Training) { html = window.Training.view(h); title = 'Træning — De Blå Mænd'; }
     else if (h === '#/oversigt') { html = vOversigt(); title = 'Overblik — De Blå Mænd'; }
@@ -603,6 +603,7 @@ function render(quiet) {
   document.title = title;
   if (h === '#/profil' && token) refreshPush();
   document.documentElement.classList.toggle('sport-badminton', !!D && (h.startsWith('#/badminton') || (!hasPadel() && h !== '#/profil')));
+  { const bad = document.documentElement.classList.contains('sport-badminton'), br = document.querySelector('.brand'); if (br) { br.href = bad ? '#/badminton' : '#/traening'; br.setAttribute('aria-label', (bad ? 'Mandags Fjer' : 'De Blå Mænd') + ', forside'); } }
   renderNav(h);
   $('#app').innerHTML = html;
 }
