@@ -919,3 +919,9 @@ body.is-login{background:var(--ink)}
 .tr-more:hover,.tr-list li.open .tr-more{background:var(--paper-2)}
 .tr-actions{display:flex;gap:8px;justify-content:flex-end;padding:0 0 12px;animation:rise .25s var(--ease) both}
 @media (max-width:380px){.tr-tg button{padding:0 7px;font-size:11px}.tr-row .mono{display:none}}
+
+/* Mandags Fjer: badminton-loginside (?fjer) */
+.sport-badminton .lg-stage{background:radial-gradient(90% 70% at 50% 42%,#14644B 0,#0B3A2C 52%,#061F17 100%)}
+.lg-emblem.lg-fjer{-webkit-mask-image:none;mask-image:none;filter:drop-shadow(0 18px 40px rgba(0,0,0,.35))}
+.sport-badminton .lg-tag{color:#A9CBBE}
+.sport-badminton body.is-login{background:#061F17}

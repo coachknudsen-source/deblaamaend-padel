@@ -9,6 +9,12 @@ const $ = s => document.querySelector(s);
 const LAST = 'dbm-last-name'; // navnet der sidst loggede ind på enheden (ikke hemmeligt)
 // Delelink: ?logud rydder et evt. gemt login på enheden, så man altid starter på "Hvem er du?".
 if (/[?&]logud\b/.test(location.search)) { localStorage.removeItem(TK); localStorage.removeItem('dbm-cache'); localStorage.removeItem(LAST); history.replaceState(null, '', location.pathname + '#/login'); }
+// Mandags Fjer: ?fjer giver badminton-loginsiden på enheden, ?padel skifter tilbage.
+const BRAND = 'dbm-brand';
+if (/[?&]fjer\b/.test(location.search)) localStorage.setItem(BRAND, 'fjer');
+if (/[?&]padel\b/.test(location.search)) localStorage.removeItem(BRAND);
+if (/[?&](fjer|padel)\b/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+const isFjer = () => localStorage.getItem(BRAND) === 'fjer';
 let token = localStorage.getItem(TK);
 let D = null;          // server data
 let loginErr = '', loginQ = null, trOpen = null;
@@ -130,6 +136,7 @@ async function load(quiet) {
   const raw = await rpc('padel_data', {p_token: token});
   try { localStorage.setItem(CACHE, JSON.stringify(raw)); } catch (_) {}
   setData(raw);
+  if (D && D.me && !hasPadel()) localStorage.setItem(BRAND, 'fjer'); // kun badminton: næste login er Mandags Fjer
   render(quiet);
 }
 function logoutLocal() { token = null; D = null; localStorage.removeItem(TK); localStorage.removeItem(CACHE); location.hash = '#/login'; render(); }
@@ -219,7 +226,8 @@ const lineupView = (m, draft) => `<div class="lineup">${[1,2].map(r => `<div>
 function vLogin() {
   const sel = loginSel;
   const first = sel ? esc(sel.name.split(' ')[0]) : '';
-  const sponsors = `<div class="lg-spons"><span>Støttet af</span><img src="assets/vvs-en-gros.png" alt="VVS en Gros" width="185" height="89"><img src="assets/fynske-bank.png" alt="Fynske Bank" width="200" height="72"></div>`;
+  const fj = isFjer();
+  const sponsors = fj ? '' : `<div class="lg-spons"><span>Støttet af</span><img src="assets/vvs-en-gros.png" alt="VVS en Gros" width="185" height="89"><img src="assets/fynske-bank.png" alt="Fynske Bank" width="200" height="72"></div>`;
   const last = localStorage.getItem(LAST) || '';
   const pick = `<form id="whof" class="lg-step" autocomplete="on" novalidate>
       <div class="eyebrow">Log ind</div>
@@ -244,9 +252,11 @@ function vLogin() {
     </form>` : '';
   return `<section class="lg">
     <div class="lg-stage">
-      <h1 class="sr">De Blå Mænd · Padel</h1>
+      ${fj ? `<h1 class="sr">Mandags Fjer · Badminton</h1>
+      <img class="lg-emblem lg-fjer" src="assets/fjer-1200.png" srcset="assets/fjer-640.png 640w, assets/fjer-1200.png 1200w" sizes="(min-width:900px) 560px, 320px" width="1200" height="1200" alt="Mandags Fjer Badminton" fetchpriority="high">
+      <p class="lg-tag">Badminton i Skårup. Mandage kl. 20–21.</p>` : `<h1 class="sr">De Blå Mænd · Padel</h1>
       <img class="lg-emblem" src="assets/logo-1200.jpg" srcset="assets/logo-640.jpg 640w, assets/logo-1200.jpg 1200w" sizes="(min-width:900px) 560px, 320px" width="1200" height="1200" alt="De Blå Mænd Padel" fetchpriority="high">
-      <p class="lg-tag">Træning, holdkampe og rangliste. Ét sted.</p>
+      <p class="lg-tag">Træning, holdkampe og rangliste. Ét sted.</p>`}
     </div>
     <div class="lg-sheet${sel ? ' is-pw' : ''}">
       <div class="lg-inner">${sel ? pw : pick}</div>
@@ -618,7 +628,7 @@ function render(quiet) {
   let html, title = 'De Blå Mænd — Padel';
   document.body.classList.toggle('is-login', !token);
   if (!token) {
-    html = vLogin(); title = 'Log ind — De Blå Mænd';
+    html = vLogin(); title = isFjer() ? 'Log ind — Mandags Fjer' : 'Log ind — De Blå Mænd';
   } else if (h === '#/login') { location.replace('#/traening'); return; }
   else if (!D) html = '<div class="wrap"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>';
   else if (!D.me.phone && !sessionStorage.getItem('dbm-phone-skip') && h !== '#/profil') { html = vPhone(); title = 'Mobilnummer — De Blå Mænd'; }
@@ -640,7 +650,7 @@ function render(quiet) {
   }
   document.title = title;
   if (h === '#/profil' && token) refreshPush();
-  document.documentElement.classList.toggle('sport-badminton', !!D && (h.startsWith('#/badminton') || (!hasPadel() && h !== '#/profil')));
+  document.documentElement.classList.toggle('sport-badminton', (!token && isFjer()) || !!D && (h.startsWith('#/badminton') || (!hasPadel() && h !== '#/profil')));
   { const bad = document.documentElement.classList.contains('sport-badminton'), br = document.querySelector('.brand'); if (br) { br.href = bad ? '#/badminton' : '#/traening'; br.setAttribute('aria-label', (bad ? 'Mandags Fjer' : 'De Blå Mænd') + ', forside'); } }
   renderNav(h);
   $('#app').innerHTML = html;
@@ -737,7 +747,8 @@ async function doLogin(id, pw) {
   if (r && r.error) throw new Error(r.error);
   token = r.token; localStorage.setItem(TK, token); if (loginSel) localStorage.setItem(LAST, loginSel.name); loginSel = null; loginErr = ''; sessionStorage.removeItem('dbm-phone-skip'); lastTouch = 0; touch();
   toast(r.first ? `Velkommen, ${r.name.split(' ')[0]}. Din kode er gemt.` : `Velkommen, ${r.name.split(' ')[0]}`);
-  if (!location.hash || location.hash === '#/traening') render(); else location.hash = '#/traening';
+  const go = isFjer() ? '#/badminton' : '#/traening';
+  if (location.hash === go || (!location.hash && go === '#/traening')) render(); else location.hash = go;
   await load();
 }
 document.addEventListener('submit', async e => {
