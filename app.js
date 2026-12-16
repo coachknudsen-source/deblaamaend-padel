@@ -147,14 +147,14 @@ async function load(quiet) {
 }
 function logoutLocal() { token = null; D = null; localStorage.removeItem(TK); localStorage.removeItem(CACHE); location.hash = '#/login'; render(); }
 
-/* Automatisk log ud efter 4 timers inaktivitet (serveren håndhæver det samme). */
-const IDLE_MS = 4 * 3600e3, LA = 'dbm-padel-active';
+/* Telefonen husker login. Først efter 180 dage uden brug skal man logge ind igen (serveren håndhæver det samme). */
+const IDLE_MS = 180 * 86400e3, LA = 'dbm-padel-active';
 let lastTouch = 0;
 function touch() { const n = Date.now(); if (token && n - lastTouch > 30e3) { lastTouch = n; localStorage.setItem(LA, n); } }
 function idleCheck() {
   if (!token) return false;
   const t = +localStorage.getItem(LA);
-  if (t && Date.now() - t > IDLE_MS) { logoutLocal(); toast('Du er logget ud efter 4 timer uden aktivitet'); return true; }
+  if (t && Date.now() - t > IDLE_MS) { logoutLocal(); toast('Du er logget ud, fordi siden ikke har været brugt i et halvt år'); return true; }
   if (!t) touch();
   return false;
 }
