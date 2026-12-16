@@ -208,14 +208,6 @@ const lineupView = (m, draft) => `<div class="lineup">${[1,2].map(r => `<div>
   ${[1,2,3].map(d => courtRow(m, r, d, draft)).join('')}</div>`).join('')}</div>`;
 
 /* ---------------- views ---------------- */
-const loginCourt = () => `<svg class="lg-court" viewBox="0 0 200 400" aria-hidden="true" fill="none">
-  <defs><radialGradient id="lgGlow"><stop offset="0" stop-color="#D7F25A" stop-opacity=".55"/><stop offset="1" stop-color="#D7F25A" stop-opacity="0"/></radialGradient></defs>
-  <rect class="lg-surface" x="0" y="0" width="200" height="400" rx="1"/>
-  <g class="lg-lines"><rect x="0" y="0" width="200" height="400"/><line x1="0" y1="61" x2="200" y2="61"/><line x1="0" y1="339" x2="200" y2="339"/><line x1="100" y1="61" x2="100" y2="339"/></g>
-  <line class="lg-net" x1="-8" y1="200" x2="208" y2="200"/>
-  <circle cx="150" cy="110" r="30" fill="url(#lgGlow)" class="lg-halo"/>
-</svg>`;
-
 function vLogin() {
   const sel = names && names.find(n => n.id === loginSel);
   const first = sel ? esc(sel.name.split(' ')[0]) : '';
@@ -240,9 +232,8 @@ function vLogin() {
     </form>` : '';
   return `<section class="lg">
     <div class="lg-stage">
-      <div class="lg-brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#2440E6"/><path d="M3.5 11.5c7 4 18 4 25 0M3.5 20.5c7-4 18-4 25 0" stroke="#fff" stroke-width="1.6" fill="none"/></svg><span>Padel · Svendborg</span></div>
-      <div class="lg-floor">${loginCourt()}</div><span class="lg-ball" aria-hidden="true"></span>
-      <h1 class="lg-mark">De Blå<br><span class="serif">Mænd.</span></h1>
+      <h1 class="sr">De Blå Mænd · Padel</h1>
+      <img class="lg-emblem" src="assets/logo-1200.jpg" srcset="assets/logo-640.jpg 640w, assets/logo-1200.jpg 1200w" sizes="(min-width:900px) 560px, 320px" width="1200" height="1200" alt="De Blå Mænd Padel" fetchpriority="high">
       <p class="lg-tag">Træning, holdkampe og rangliste. Ét sted.</p>
     </div>
     <div class="lg-sheet${sel ? ' is-pw' : ''}">
