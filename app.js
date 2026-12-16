@@ -6,11 +6,11 @@ const TK = 'dbm-padel-token';
 const $ = s => document.querySelector(s);
 
 /* ---------------- state ---------------- */
+const LAST = 'dbm-last-name'; // navnet der sidst loggede ind på enheden (ikke hemmeligt)
 // Delelink: ?logud rydder et evt. gemt login på enheden, så man altid starter på "Hvem er du?".
 if (/[?&]logud\b/.test(location.search)) { localStorage.removeItem(TK); localStorage.removeItem('dbm-cache'); localStorage.removeItem(LAST); history.replaceState(null, '', location.pathname + '#/login'); }
 let token = localStorage.getItem(TK);
 let D = null;          // server data
-const LAST = 'dbm-last-name'; // navnet der sidst loggede ind på enheden (ikke hemmeligt)
 let loginErr = '', loginQ = null, trOpen = null;
 let loginSel = null;   // chosen player on login
 let LU = null;         // lineup editor state
