@@ -227,6 +227,7 @@ function vHome() {
       <div class="eyebrow">Næste træning · <span class="count">${P.relDay(next)}</span></div>
       <h2>${fmtDay(next)}</h2>
       <p>Kl. ${C.time} · ${booked ? `${C.bookedTxt(Object.keys(C.courts).filter(k => d[k]).map(courtName))}` : `<span style="color:#F2A93B">${C.notBooked}</span>`} · ${yes} tilmeldt</p>
+      ${C.pay && d.city && d.door_code ? `<p class="door">Dørkode City <b class="num">${esc(d.door_code)}</b></p>` : ''}
       <div class="row-end"><div class="rsvp" role="group" aria-label="Din tilmelding">${signBtn(next, 'ja', mine)}${signBtn(next, 'nej', mine)}</div></div></div>`;
   };
   return `<div class="wrap view">
@@ -242,6 +243,36 @@ function vHome() {
   </div>`;
 }
 const signBtn = (day, k, mine) => `<button type="button" class="${k}" aria-pressed="${mine === k}" data-act="t-sign" data-day="${day}" data-s="${k}"><span class="pip"></span>${k === 'ja' ? 'Tilmeld' : 'Meld afbud'}</button>`;
+/* Booking: dørkode (City), pris og betaling via MobilePay. */
+const kr = v => (Math.round(v * 100) / 100).toLocaleString('da-DK', {maximumFractionDigits: 2}) + ' kr.';
+function bookingBox(day, td, yes, bk) {
+  const me = D().me, price = td.price != null ? +td.price : null, n = yes.length;
+  const per = price && n ? Math.ceil(price / n) : null;
+  const booker = bk[0] ? pl(bk[0].player_id) : null, iAmBooker = bk.some(b => b.player_id === me.id);
+  const paid = new Set((D().tpaid || []).filter(x => x.day === day).map(x => x.player_id));
+  const meIn = yes.some(x => x.player_id === me.id), phone = booker && booker.phone;
+  const payers = yes.map(x => x.player_id).filter(id => !booker || id !== booker.id);
+  const msg = per && booker ? `Padel ${fmtDay(day)}: ${per} kr. pr. person til ${booker.name}${phone ? ' på MobilePay ' + phone : ''}. Tak!` : '';
+  let pay = '';
+  if (per && booker && meIn && !iAmBooker) {
+    const me_paid = paid.has(me.id);
+    pay = `<div class="bk-pay ${me_paid ? 'done' : ''}"><div class="bk-pay-t"><b>${me_paid ? 'Du har betalt' : `Betal ${esc(first(booker.name))} ${per} kr.`}</b><span>${phone ? `MobilePay <span class="num">${esc(phone)}</span>` : `${esc(first(booker.name))} har ikke tilføjet sit MobilePay-nummer endnu`}</span></div>
+      <div class="bk-act">${phone && !me_paid ? `<a class="btn btn-sm btn-mp" href="mobilepay://" data-act="t-copy" data-txt="${esc(phone)}" data-open="1">Åbn MobilePay</a>` : ''}<button class="btn btn-sm ${me_paid ? 'btn-ghost' : ''}" data-act="t-paid" data-day="${day}" data-p="${me.id}" data-v="${!me_paid}">${me_paid ? 'Fortryd' : 'Jeg har betalt'}</button></div></div>`;
+  }
+  if (per && (iAmBooker || P.isAdmin()) && payers.length) {
+    const nPaid = payers.filter(id => paid.has(id)).length;
+    pay += `<div class="bk-col"><div class="bk-col-h"><span class="eyebrow">Betalinger · ${nPaid} af ${payers.length}</span><button class="link small" data-act="t-copy" data-txt="${esc(msg)}">Kopiér besked til holdet</button></div>
+      <div class="bk-chips">${payers.map(id => `<button type="button" class="bk-chip ${paid.has(id) ? 'on' : ''}" aria-pressed="${paid.has(id)}" data-act="t-paid" data-day="${day}" data-p="${id}" data-v="${!paid.has(id)}">${paid.has(id) ? '✓ ' : ''}${esc(pl(id).name)}</button>`).join('')}</div>
+      ${iAmBooker && !(me.phone || pl(me.id).phone) ? `<label class="bk-phone"><span>Dit MobilePay-nummer, så de andre kan betale dig</span><input data-tphone="1" inputmode="tel" placeholder="Fx 20 30 40 50" maxlength="16"></label>` : ''}</div>`;
+  }
+  return `<div class="bk">
+    <div class="bk-grid">
+      ${td.city ? `<label class="bk-f"><span>Dørkode City</span><input class="num" data-tdoor="${day}" value="${esc(td.door_code || '')}" placeholder="Skriv koden" maxlength="20" autocomplete="off"></label>` : ''}
+      <label class="bk-f"><span>Banepris i alt</span><span class="bk-kr"><input class="num" data-tprice="${day}" value="${price != null ? String(price).replace('.', ',') : ''}" placeholder="0" inputmode="decimal" maxlength="8"><em>kr.</em></span></label>
+      <div class="bk-f bk-per"><span>Pr. spiller</span><b class="num">${per ? per + ' kr.' : '–'}</b><small>${n ? `${n} tilmeldt${per && per * n !== price ? ', rundet op' : ''}` : 'Ingen tilmeldt endnu'}</small></div>
+    </div>${pay}
+  </div>`;
+}
 function calRow(day) {
   const d = dt(day), td = tday(day), s = tsign(day), me = D().me, mine = tstatus(day, me.id);
   const yes = s.filter(x => x.status === 'ja'), no = s.filter(x => x.status === 'nej');
@@ -262,6 +293,7 @@ function calRow(day) {
         ${C.bookers === false ? '' : `<div class="bookers">${opts(1)}${bk.length ? opts(2) : ''}</div>`}
         ${others.length ? `<select class="mini-select ghosty" data-tother="${day}" aria-label="Tilmeld en anden"><option value="">+ Tilmeld ${P.isAdmin() ? 'en anden' : 'gæst'}</option>${others.map(p => `<option value="${p.id}">${esc(p.name)}${p.guest ? ' (gæst)' : ''}</option>`).join('')}</select>` : ''}
       </div>
+      ${C.pay && booked ? bookingBox(day, td, yes, bk) : ''}
     </div>
   </li>`;
 }
@@ -502,6 +534,12 @@ async function handle(el) {
   }
   else if (a === 't-court') { const day = el.dataset.day, c = el.dataset.c, on = el.getAttribute('aria-pressed') !== 'true';
     await P.act('padel_training_court', {p_day: day, p_court: c, p_on: on}, on ? C.bookedTxt([courtName(c)]) : 'Booking fjernet').catch(() => {}); }
+  else if (a === 't-paid') await P.act('padel_training_paid', {p_day: el.dataset.day, p_player_id: +el.dataset.p, p_paid: el.dataset.v === 'true'}, el.dataset.v === 'true' ? 'Markeret som betalt' : 'Markering fjernet').catch(() => {});
+  else if (a === 't-copy') {
+    const txt = el.dataset.txt; try { await navigator.clipboard.writeText(txt); } catch (_) {}
+    if (el.dataset.open) { P.toast(`Nummeret ${txt} er kopieret. MobilePay åbner.`); location.href = 'mobilepay://'; }
+    else P.toast('Kopieret');
+  }
   else if (a === 't-del') {
     if (!el.dataset.confirm) { el.dataset.confirm = 1; el.textContent = 'Tryk igen for at slette'; return; }
     const id = +el.dataset.id, run = el.dataset.run; T.running = false; clearTimeout(T.h);
@@ -583,6 +621,16 @@ document.addEventListener('change', async e => {
     else S.setup[k] = +v;
     P.render(true); return;
   }
+  if (t.dataset.tdoor !== undefined || t.dataset.tprice !== undefined) {
+    const day = t.dataset.tdoor || t.dataset.tprice, td = tday(day), box = t.closest('.bk');
+    const door = box.querySelector('[data-tdoor]'), pr = box.querySelector('[data-tprice]');
+    const raw = pr ? pr.value.replace(/\s/g, '').replace(',', '.') : '';
+    const price = raw === '' ? null : Number(raw);
+    if (price !== null && !(price >= 0)) { P.toast('Skriv prisen som et tal, fx 480', true); return; }
+    await P.act('padel_training_details', {p_day: day, p_door_code: door ? door.value : (td.door_code || null), p_price: price}, t.dataset.tdoor !== undefined ? 'Dørkoden er gemt' : 'Prisen er gemt').catch(() => {});
+    return;
+  }
+  if (t.dataset.tphone) { await P.act('padel_set_phone', {p_phone: t.value}, 'Dit MobilePay-nummer er gemt').catch(() => {}); return; }
   if (t.dataset.tbook) { await P.act('padel_training_booker', {p_day: t.dataset.tbook, p_slot: +t.dataset.slot, p_player_id: t.value ? +t.value : null}, t.value ? `Bane booket af ${pl(+t.value).name}` : 'Booker fjernet').catch(() => {}); return; }
   if (t.dataset.tother && t.value) { await P.act('padel_training_signup', {p_day: t.dataset.tother, p_player_id: +t.value, p_status: 'ja'}, `${pl(+t.value).name} er tilmeldt`).catch(() => {}); }
 });
@@ -606,7 +654,7 @@ return { view, keepScroll: false };
 const RE = b => [new RegExp('^#\\/' + b + '\\/t\\/(\\d+)(\\/(overblik|spillere))?$'), new RegExp('^#\\/' + b + '\\/t\\/(\\d+)')];
 window.Training = makeSport({sport: 'padel', name: 'Træning', base: '#/traening', reT: RE('traening')[0], reT0: RE('traening')[1], wd: 3, time: '18–20',
   label: 'Onsdagstræning', eyebrow: 'Fællestræning · onsdag 18–20', title: 'Onsdags&shy;<br><span class="serif">træning.</span>',
-  courts: {rantz: 'Rantz', city: 'City'}, bookedTxt: n => 'Bane booket hos ' + n.join(' og '), notBooked: 'Bane ikke booket endnu'});
+  courts: {rantz: 'Rantz', city: 'City'}, bookedTxt: n => 'Bane booket hos ' + n.join(' og '), notBooked: 'Bane ikke booket endnu', pay: true});
 window.Badminton = makeSport({sport: 'badminton', name: 'Badminton', base: '#/badminton', reT: RE('badminton')[0], reT0: RE('badminton')[1], wd: 1, time: '20–21',
   label: 'Badminton · mandag', eyebrow: 'Badminton · mandag 20–21', title: 'Mandags&shy;<br><span class="serif">badminton.</span>',
   courts: {rantz: 'Skårup'}, bookedTxt: () => 'Booket i Skårup', notBooked: 'Skårup ikke booket endnu', bookers: false});

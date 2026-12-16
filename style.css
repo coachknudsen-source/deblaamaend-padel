@@ -751,3 +751,36 @@ main{min-height:70vh;padding-bottom:var(--s9)}
   .nav-row .nav-btn{width:100%;height:52px}
 }
 .mf .hint{font-size:13px;line-height:1.4;color:var(--mute)}
+
+/* Booking: dørkode, pris, MobilePay */
+.bk{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+.bk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.bk-f{display:flex;flex-direction:column;gap:6px;background:var(--surface);border-radius:14px;padding:12px 14px;box-shadow:inset 0 0 0 1px var(--line)}
+.bk-f>span{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.bk-f input{border:0;background:none;outline:none;font:600 22px/1.1 var(--sans);letter-spacing:-.02em;color:var(--ink);width:100%;padding:0;min-width:0}
+.bk-f input::placeholder{color:var(--faint);font-weight:500;font-size:17px}
+.bk-f:focus-within{box-shadow:inset 0 0 0 1.5px var(--blue)}
+.bk-kr{display:flex;align-items:baseline;gap:6px}
+.bk-kr em{font-style:normal;color:var(--mute);font-weight:500}
+.bk-per{background:var(--ink);color:#fff;box-shadow:none}
+.bk-per>span{color:rgba(255,255,255,.6)}
+.bk-per b{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.1}
+.bk-per small{font-size:12px;color:rgba(255,255,255,.6)}
+.bk-pay{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;padding:14px 16px;border-radius:14px;background:var(--blue-wash)}
+.bk-pay.done{background:var(--yes-wash)}
+.bk-pay-t{display:flex;flex-direction:column;gap:2px}
+.bk-pay-t b{font-size:16px;letter-spacing:-.01em}
+.bk-pay-t span{font-size:13px;color:var(--ink-2)}
+.bk-act{display:flex;gap:8px;flex-wrap:wrap}
+.btn-mp{--bg:#5A78FF;--fg:#fff;--bd:#5A78FF}
+.bk-col{margin-top:12px}
+.bk-col-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.bk-col-h .link{appearance:none;border:0;background:none;cursor:pointer;color:var(--blue);font:500 13px var(--sans);padding:0}
+.bk-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bk-chip{appearance:none;border:0;cursor:pointer;height:34px;padding:0 12px;border-radius:var(--pill);background:transparent;box-shadow:inset 0 0 0 1px var(--line-2);font:500 13px var(--sans);color:var(--ink-2)}
+.bk-chip.on{background:var(--yes);color:#fff;box-shadow:none}
+.bk-phone{display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:13px;color:var(--ink-2)}
+.bk-phone input{height:44px;border-radius:12px;border:0;box-shadow:inset 0 0 0 1px var(--line-2);padding:0 14px;font:500 16px var(--sans);background:var(--surface);max-width:240px}
+.next .door{margin-top:10px;font-size:14px;color:rgba(255,255,255,.75)}
+.next .door b{color:#fff;font-size:18px;letter-spacing:.08em;margin-left:6px}
+@media (max-width:560px){.bk-grid{grid-template-columns:1fr 1fr}.bk-per{grid-column:1/-1;flex-direction:row;align-items:baseline;justify-content:space-between}.bk-act{width:100%}.bk-act .btn{flex:1}}
