@@ -7,10 +7,11 @@ const $ = s => document.querySelector(s);
 
 /* ---------------- state ---------------- */
 // Delelink: ?logud rydder et evt. gemt login på enheden, så man altid starter på "Hvem er du?".
-if (/[?&]logud\b/.test(location.search)) { localStorage.removeItem(TK); history.replaceState(null, '', location.pathname + '#/login'); }
+if (/[?&]logud\b/.test(location.search)) { localStorage.removeItem(TK); localStorage.removeItem(LAST); history.replaceState(null, '', location.pathname + '#/login'); }
 let token = localStorage.getItem(TK);
 let D = null;          // server data
-let names = null;      // login names
+const LAST = 'dbm-last-name'; // navnet der sidst loggede ind på enheden (ikke hemmeligt)
+let loginErr = '', loginQ = null;
 let loginSel = null;   // chosen player on login
 let LU = null;         // lineup editor state
 let lastRoute = null;
@@ -209,15 +210,19 @@ const lineupView = (m, draft) => `<div class="lineup">${[1,2].map(r => `<div>
 
 /* ---------------- views ---------------- */
 function vLogin() {
-  const sel = names && names.find(n => n.id === loginSel);
+  const sel = loginSel;
   const first = sel ? esc(sel.name.split(' ')[0]) : '';
   const sponsors = `<div class="lg-spons"><span>Støttet af</span><img src="assets/vvs-en-gros.png" alt="VVS en Gros" width="185" height="89"><img src="assets/fynske-bank.png" alt="Fynske Bank" width="200" height="72"></div>`;
-  const pick = `<div class="lg-step" key="pick">
+  const last = localStorage.getItem(LAST) || '';
+  const pick = `<form id="whof" class="lg-step" autocomplete="on" novalidate>
       <div class="eyebrow">Log ind</div>
       <h2 class="lg-q">Hvem er <span class="serif">du?</span></h2>
-      ${names ? `<ul class="lg-names">${names.map((n, i) => `<li style="--i:${i}"><button type="button" data-act="pick" data-id="${n.id}">${mono(n)}<span>${esc(n.name)}</span></button></li>`).join('')}</ul>`
-        : '<div class="skel" style="margin-top:24px"></div>'}
-    </div>`;
+      <div class="field lg-who-field"><label for="who">Dit navn eller dine initialer</label>
+        <input class="input lg-big" id="who" name="username" type="text" value="${esc(loginQ != null ? loginQ : last)}" placeholder="Fx Henrik K eller HK" autocomplete="username" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="next" required aria-describedby="who-help">
+        <span class="hint${loginErr ? ' lg-err' : ''}" id="who-help" role="${loginErr ? 'alert' : ''}">${loginErr ? esc(loginErr) : 'Skriv det, som du står på holdlisten.'}</span></div>
+      <button class="btn btn-primary btn-lg lg-go">Fortsæt <span class="arrow">→</span></button>
+      <p class="lg-help">Første gang? Skriv dit navn, så vælger du en kode bagefter.</p>
+    </form>`;
   const pw = sel ? `<form id="loginf" class="lg-step lg-pw" autocomplete="on">
       <button type="button" class="lg-back" data-act="unpick">← Ikke ${first}?</button>
       <div class="lg-who">${mono(sel, 'mono-xl')}<div><div class="eyebrow">${sel.has_password ? 'Velkommen tilbage' : 'Første gang'}</div>
@@ -595,7 +600,6 @@ function render(quiet) {
   document.body.classList.toggle('is-login', !token);
   if (!token) {
     html = vLogin(); title = 'Log ind — De Blå Mænd';
-    if (!names) rpc('padel_player_names').then(n => { names = n; render(true); }).catch(e => toast(e.message, true));
   } else if (h === '#/login') { location.replace('#/traening'); return; }
   else if (!D) html = '<div class="wrap"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>';
   else if (!D.me.phone && !sessionStorage.getItem('dbm-phone-skip') && h !== '#/profil') { html = vPhone(); title = 'Mobilnummer — De Blå Mænd'; }
@@ -629,9 +633,7 @@ window.addEventListener('scroll', () => $('#head').classList.toggle('scrolled', 
 
 async function handle(el, e) {
   const a = el.dataset.act;
-  if (a === 'pick') {
-    loginSel = +el.dataset.id; render(true); setTimeout(() => { const p = $('#pw'); if (p) p.focus({preventScroll:true}); }, 60); }
-  else if (a === 'unpick') { loginSel = null; render(true); }
+  if (a === 'unpick') { loginSel = null; loginErr = ''; render(true); setTimeout(() => { const w = $('#who'); if (w) { w.focus({preventScroll:true}); w.select(); } }, 60); }
   else if (a === 'pwshow') { const p = $('#pw'), on = p.type === 'password'; p.type = on ? 'text' : 'password'; const p2 = $('#pw2'); if (p2) p2.type = p.type; el.textContent = on ? 'Skjul' : 'Vis'; el.setAttribute('aria-label', on ? 'Skjul adgangskode' : 'Vis adgangskode'); p.focus(); }
   else if (a === 'signup') {
     const mid = +el.dataset.m, s = el.dataset.s, cur = mine(mid);
@@ -711,7 +713,7 @@ document.addEventListener('change', e => {
 async function doLogin(id, pw) {
   const r = await rpc('padel_login', {p_player_id: id, p_password: pw});
   if (r && r.error) throw new Error(r.error);
-  token = r.token; localStorage.setItem(TK, token); loginSel = null; sessionStorage.removeItem('dbm-phone-skip'); lastTouch = 0; touch();
+  token = r.token; localStorage.setItem(TK, token); if (loginSel) localStorage.setItem(LAST, loginSel.name); loginSel = null; loginErr = ''; sessionStorage.removeItem('dbm-phone-skip'); lastTouch = 0; touch();
   toast(r.first ? `Velkommen, ${r.name.split(' ')[0]}. Din kode er gemt.` : `Velkommen, ${r.name.split(' ')[0]}`);
   if (!location.hash || location.hash === '#/traening') render(); else location.hash = '#/traening';
   await load();
@@ -721,10 +723,16 @@ document.addEventListener('submit', async e => {
   const f = e.target, fd = Object.fromEntries(new FormData(f)), btn = f.querySelector('button:not([type=button])');
   if (btn) btn.disabled = true;
   try {
-    if (f.id === 'loginf') {
+    if (f.id === 'whof') {
+      const q = ($('#who').value || '').trim(); loginQ = q;
+      if (!q) { loginErr = 'Skriv dit navn eller dine initialer'; render(true); $('#who').focus(); return; }
+      const r = await rpc('padel_login_lookup', {p_name: q});
+      if (r && r.error) { loginErr = r.error; render(true); const w = $('#who'); if (w) { w.focus({preventScroll:true}); w.select(); } return; }
+      loginSel = r; loginErr = ''; render(true); setTimeout(() => { const p = $('#pw'); if (p) p.focus({preventScroll:true}); }, 60);
+    } else if (f.id === 'loginf') {
       const pw2 = $('#pw2');
       if (pw2 && pw2.value !== $('#pw').value) { toast('De to adgangskoder er ikke ens', true); return; }
-      await doLogin(loginSel, $('#pw').value);
+      await doLogin(loginSel.id, $('#pw').value);
     } else if (f.id === 'phonef') {
       await act('padel_set_phone', {p_phone: fd.phone || ''}, fd.phone ? 'Dit mobilnummer er gemt' : 'Nummeret er fjernet');
     } else if (f.id === 'matchf') {
@@ -738,7 +746,7 @@ document.addEventListener('submit', async e => {
       await act('padel_change_password', {p_old: fd.old, p_new: fd.new}, 'Din adgangskode er ændret'); f.reset();
     }
   } catch (err) {
-    if (f.id === 'loginf') { toast(err.message, true); rpc('padel_player_names').then(n => { names = n; }).catch(() => {}); }
+    if (f.id === 'loginf' || f.id === 'whof') toast(err.message, true);
   } finally { if (btn && btn.isConnected) btn.disabled = false; }
 });
 
