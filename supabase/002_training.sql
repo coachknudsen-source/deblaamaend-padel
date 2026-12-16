@@ -18,3 +18,7 @@
 -- padel_booking_details (16 dec 2026): training_days.door_code/price, players.phone, padel_training_payments; RPCs padel_training_details, padel_set_phone, padel_training_paid. padel_login search_path fixed to include extensions (pgcrypto).
 -- padel_extra_training (16 dec 2026): training_days.extra/start_time/created_by; RPCs padel_training_add, padel_training_cancel. Padel = all non-Monday days.
 -- padel_push (16 dec 2026): padel_push_subs/config/log (VAPID keys in padel_push_config), RPCs padel_push_subscribe/unsubscribe/status; edge function padel-push (verify_jwt=false, checks session itself).
+
+-- padel_push_service_role_grants (16. dec): edge-funktionen padel-push kører som service_role,
+-- som manglede SELECT på padel_-tabellerne (alle kald gav 401). Giver select på de tabeller den læser,
+-- insert på padel_push_log og update(active) på padel_push_subs. anon/authenticated har stadig ingen rettigheder.

@@ -65,19 +65,26 @@ async function pushState() {
   if (Notification.permission === 'denied') return 'denied';
   const reg = swReg || await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
+  if (sub && Notification.permission === 'granted' && token && !pushSynced) {
+    // Sørg for at serveren kender telefonens abonnement (fx efter "Slå fra" eller nyt login).
+    pushSynced = true; const j = sub.toJSON();
+    rpc('padel_push_subscribe', {p_token: token, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth}).catch(() => { pushSynced = false; });
+  }
   return sub && Notification.permission === 'granted' ? 'on' : 'off';
 }
+let pushSynced = false;
 async function enablePush() {
   const perm = await Notification.requestPermission();
-  if (perm !== 'granted') { toast('Du har ikke givet tilladelse til adviseringer', true); return false; }
+  if (perm !== 'granted') { toast(perm === 'denied' ? 'Telefonen blokerer adviseringer. Se vejledningen herunder.' : 'Du sagde ikke ja til adviseringer. Prøv igen.', true); return false; }
   const st = await rpc('padel_push_status', {p_token: token});
   const reg = swReg || await navigator.serviceWorker.ready;
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u(st.public_key)});
   const j = sub.toJSON();
   await rpc('padel_push_subscribe', {p_token: token, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth});
-  notify('test', 'x');
-  toast('Adviseringer er slået til');
+  pushSynced = true;
+  const r = await notify('test', 'x');
+  toast(r.sent ? 'Adviseringer er slået til. Der er sendt en test.' : 'Adviseringer er slået til');
   return true;
 }
 async function disablePush() {
@@ -98,7 +105,8 @@ function pushBox(state) {
   if (state === 'ios-install') return `<section class="section push-box">${head}${why}
     <ol class="push-steps"><li>Åbn siden i <b>Safari</b>.</li><li>Tryk på <b>Del</b>-knappen <span class="mute">(firkanten med pilen)</span>.</li><li>Vælg <b>Føj til hjemmeskærm</b>.</li><li>Åbn <b>Blå Mænd</b> fra hjemmeskærmen, log ind, og slå adviseringer til her.</li></ol></section>`;
   if (state === 'unsupported') return `<section class="section push-box">${head}<p class="small mute">Din browser understøtter ikke adviseringer. Prøv Chrome på Android eller Safari på iPhone (iOS 16.4 eller nyere).</p></section>`;
-  if (state === 'denied') return `<section class="section push-box">${head}<p class="small mute">Adviseringer er blokeret for siden. Slå dem til i telefonens indstillinger under Blå Mænd eller browseren, og kom tilbage hertil.</p></section>`;
+  if (state === 'denied') return `<section class="section push-box">${head}<p class="small mute" style="margin:0 0 12px">Telefonen har blokeret adviseringer for siden. Sådan slår du dem til igen:</p>
+    <ol class="push-steps">${isIOS() ? '<li>Åbn <b>Indstillinger</b> → <b>Notifikationer</b> → <b>Blå Mænd</b>, og slå <b>Tillad notifikationer</b> til.</li><li>Luk Blå Mænd helt: swipe op fra bunden og skub appen væk.</li><li>Åbn Blå Mænd igen fra hjemmeskærmen og kom tilbage hertil.</li>' : '<li>Tryk på hængelåsen ved adressefeltet → <b>Tilladelser</b> → <b>Notifikationer</b> → <b>Tillad</b>.</li><li>Genindlæs siden og kom tilbage hertil.</li>'}</ol></section>`;
   return `<section class="section push-box">${head}${why}
     <div class="actions">${state === 'on' ? '<span class="badge badge-blue">Slået til på denne telefon</span><button class="btn" data-act="push-test">Send en test</button><button class="btn btn-ghost" data-act="push-off">Slå fra</button>' : '<button class="btn btn-blue btn-lg" data-act="push-on">Slå adviseringer til</button>'}</div></section>`;
 }
