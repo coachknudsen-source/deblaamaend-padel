@@ -177,6 +177,10 @@ main{min-height:70vh;padding-bottom:var(--s9)}
 .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;letter-spacing:.02em;padding:4px 10px;border-radius:var(--pill);background:var(--paper-2);color:var(--ink-2);white-space:nowrap}
 .badge-blue{background:var(--blue-wash);color:var(--blue-ink)}
 .badge-ink{background:var(--ink);color:#fff}
+.li-st,.list .grow b span.li-st{display:flex;width:max-content;align-items:center;gap:6px;margin:5px 0 0;font-size:11px;font-weight:600;letter-spacing:.02em;padding:3px 9px 3px 8px;border-radius:var(--pill);background:var(--paper-2);color:var(--mute);white-space:nowrap}
+.li-st:before{content:"";display:block;flex:none;width:6px;height:6px;border-radius:50%;background:var(--faint)}
+.li-st.on,.list .grow b span.li-st.on{background:var(--yes-wash);color:var(--yes)}
+.li-st.on:before{background:var(--yes)}
 .badge-ball{background:var(--ball);color:var(--ink)}
 .tally{display:flex;gap:12px;font-size:13px;color:var(--mute);justify-content:flex-end}
 .tally span{display:inline-flex;align-items:center;gap:5px}
