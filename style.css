@@ -59,7 +59,8 @@ main{min-height:70vh;padding-bottom:var(--s9)}
 .brand-badge{width:60px;height:60px;border-radius:14px;flex:none;object-fit:cover;box-shadow:0 0 0 1px rgba(14,21,37,.08),0 4px 10px -4px rgba(14,21,37,.4)}
 .brand .brand-svg{display:none}
 .sport-badminton .brand-badge{display:none}
-.sport-badminton .brand .brand-svg{display:block}
+.brand .brand-badge-fjer{display:none}
+.sport-badminton .brand .brand-badge-fjer{display:block}
 .sport-badminton .site-foot .sponsors{display:none}
 .nm-bad{display:none}
 .sport-badminton .nm-padel{display:none}

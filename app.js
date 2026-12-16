@@ -253,7 +253,7 @@ function vLogin() {
   return `<section class="lg">
     <div class="lg-stage">
       ${fj ? `<h1 class="sr">Mandags Fjer · Badminton</h1>
-      <img class="lg-emblem lg-fjer" src="assets/fjer-1200.png" srcset="assets/fjer-640.png 640w, assets/fjer-1200.png 1200w" sizes="(min-width:900px) 560px, 320px" width="1200" height="1200" alt="Mandags Fjer Badminton" fetchpriority="high">
+      <img class="lg-emblem lg-fjer" src="assets/fjer-1200.webp" srcset="assets/fjer-640.webp 640w, assets/fjer-1200.webp 1200w" sizes="(min-width:900px) 560px, 320px" width="1200" height="1200" alt="Mandags Fjer Badminton" fetchpriority="high">
       <p class="lg-tag">Badminton i Skårup. Mandage kl. 20–21.</p>` : `<h1 class="sr">De Blå Mænd · Padel</h1>
       <img class="lg-emblem" src="assets/logo-1200.jpg" srcset="assets/logo-640.jpg 640w, assets/logo-1200.jpg 1200w" sizes="(min-width:900px) 560px, 320px" width="1200" height="1200" alt="De Blå Mænd Padel" fetchpriority="high">
       <p class="lg-tag">Træning, holdkampe og rangliste. Ét sted.</p>`}
