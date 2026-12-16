@@ -103,10 +103,10 @@ function pushBox(state) {
   const head = '<div class="section-head" style="margin-bottom:16px"><h2 class="h2">Adviseringer</h2></div>';
   const why = '<p class="small mute" style="margin:0 0 16px;max-width:52ch">Få besked på telefonen om ekstra træninger, nye kampe, når du er sat på holdet, og når du skal betale for banen.</p>';
   if (state === 'ios-install') return `<section class="section push-box">${head}${why}
-    <ol class="push-steps"><li>Åbn siden i <b>Safari</b>.</li><li>Tryk på <b>Del</b>-knappen <span class="mute">(firkanten med pilen)</span>.</li><li>Vælg <b>Føj til hjemmeskærm</b>.</li><li>Åbn <b>Blå Mænd</b> fra hjemmeskærmen, log ind, og slå adviseringer til her.</li></ol></section>`;
+    <ol class="push-steps"><li><span>Åbn siden i <b>Safari</b>.</span></li><li><span>Tryk på <b>Del</b>-knappen <span class="mute">(firkanten med pilen)</span>.</span></li><li><span>Vælg <b>Føj til hjemmeskærm</b>.</span></li><li><span>Åbn <b>Blå Mænd</b> fra hjemmeskærmen, log ind, og slå adviseringer til her.</span></li></ol></section>`;
   if (state === 'unsupported') return `<section class="section push-box">${head}<p class="small mute">Din browser understøtter ikke adviseringer. Prøv Chrome på Android eller Safari på iPhone (iOS 16.4 eller nyere).</p></section>`;
   if (state === 'denied') return `<section class="section push-box">${head}<p class="small mute" style="margin:0 0 12px">Telefonen har blokeret adviseringer for siden. Sådan slår du dem til igen:</p>
-    <ol class="push-steps">${isIOS() ? '<li>Åbn <b>Indstillinger</b> → <b>Notifikationer</b> → <b>Blå Mænd</b>, og slå <b>Tillad notifikationer</b> til.</li><li>Luk Blå Mænd helt: swipe op fra bunden og skub appen væk.</li><li>Åbn Blå Mænd igen fra hjemmeskærmen og kom tilbage hertil.</li>' : '<li>Tryk på hængelåsen ved adressefeltet → <b>Tilladelser</b> → <b>Notifikationer</b> → <b>Tillad</b>.</li><li>Genindlæs siden og kom tilbage hertil.</li>'}</ol></section>`;
+    <ol class="push-steps">${isIOS() ? '<li><span>Åbn <b>Indstillinger</b> → <b>Notifikationer</b> → <b>Blå Mænd</b>, og slå <b>Tillad notifikationer</b> til.</span></li><li><span>Luk Blå Mænd helt: swipe op fra bunden og skub appen væk.</span></li><li><span>Åbn Blå Mænd igen fra hjemmeskærmen og kom tilbage hertil.</span></li>' : '<li><span>Tryk på hængelåsen ved adressefeltet → <b>Tilladelser</b> → <b>Notifikationer</b> → <b>Tillad</b>.</span></li><li><span>Genindlæs siden og kom tilbage hertil.</span></li>'}</ol></section>`;
   return `<section class="section push-box">${head}${why}
     <div class="actions">${state === 'on' ? '<span class="badge badge-blue">Slået til på denne telefon</span><button class="btn" data-act="push-test">Send en test</button><button class="btn btn-ghost" data-act="push-off">Slå fra</button>' : '<button class="btn btn-blue btn-lg" data-act="push-on">Slå adviseringer til</button>'}</div></section>`;
 }
@@ -160,8 +160,8 @@ const mine = mid => statusOf(mid, D.me.id);
 const lineup = mid => D.lineups.filter(l => l.match_id === mid);
 const isPast = m => daysTo(m.date) < 0;
 const upcoming = () => D.matches.filter(m => !isPast(m));
-const tally = mid => { const s = signups(mid).filter(x => D.P[x.player_id]?.active), c = k => s.filter(x => x.status === k).length;
-  return {ja:c('ja'), maaske:c('maaske'), nej:c('nej'), none: active().length - s.length}; };
+const tally = mid => { const ids = new Set(active().map(p => p.id)), s = signups(mid).filter(x => ids.has(x.player_id)), c = k => s.filter(x => x.status === k).length;
+  return {ja:c('ja'), maaske:c('maaske'), nej:c('nej'), none: Math.max(0, ids.size - s.length)}; };
 const inLineup = (m, pid) => m.published && lineup(m.id).some(l => l.player_id === pid);
 function gamesOf(m, pid) {
   if (!m.published) return [];

@@ -311,7 +311,7 @@ function bookingBox(day, td, yes, bk) {
 }
 const BEER = '<svg class="beer-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h10v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z" fill="#F2B233"/><path d="M16 10h1.5a2 2 0 0 1 2 2v2.6a2 2 0 0 1-2 2H16" fill="none" stroke="#E0A526" stroke-width="1.8"/><path d="M9.2 12v6M12.8 12v6" stroke="#fff" stroke-opacity=".45" stroke-width="1.3" stroke-linecap="round"/><path d="M5.4 8.4c-.3-2 1.3-3.4 3.1-3 .6-1.4 2.4-2 3.7-1.1 1.3-.9 3.2-.3 3.7 1.2 1.5 0 2.4 1.4 1.9 2.9z" fill="#fff" stroke="#DCD6C8" stroke-width=".8"/></svg>';
 function beerRow(day, td, yes, me) {
-  if (!C.pay || day < todayIso()) return '';
+  if (!C.pay || day < todayIso() || calDays().filter(x => x >= todayIso()).indexOf(day) > 1) return ''; // kun de to næste træninger
   const by = td.beer, mineB = by === me.id, inList = by && yes.some(x => x.player_id === by);
   if (!by) return `<div class="beer-row"><button type="button" class="beer-take" data-act="t-beer" data-day="${day}" data-take="1"><span class="beer-icon" data-beer="${day}">${BEER}</span><span>Hvem tager øl med?</span><b>Jeg gør</b></button></div>`;
   const nm = mineB ? 'Du' : esc(first(pl(by).name));
