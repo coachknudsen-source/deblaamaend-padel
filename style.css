@@ -784,3 +784,18 @@ main{min-height:70vh;padding-bottom:var(--s9)}
 .next .door{margin-top:10px;font-size:14px;color:rgba(255,255,255,.75)}
 .next .door b{color:#fff;font-size:18px;letter-spacing:.08em;margin-left:6px}
 @media (max-width:560px){.bk-grid{grid-template-columns:1fr 1fr}.bk-per{grid-column:1/-1;flex-direction:row;align-items:baseline;justify-content:space-between}.bk-act{width:100%}.bk-act .btn{flex:1}}
+
+/* Ekstra træning */
+.addtr{margin:20px 0 8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 0}
+.addtr summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-weight:600;font-size:17px;letter-spacing:-.01em}
+.addtr summary::-webkit-details-marker{display:none}
+.addtr .plus{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--blue);color:#fff;font-weight:500;align-self:center}
+.addtr[open] .plus{transform:rotate(45deg)}
+.addtr-f{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:stretch;margin-top:14px}
+.addtr-f .bk-f input{font-size:17px}
+.addtr-f .btn{height:auto;min-height:56px}
+.addtr p{margin:10px 0 0}
+.cd-extra{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--ink-2);margin-bottom:10px}
+.cd-extra .tag{background:var(--blue);color:#fff;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;padding:4px 10px;border-radius:var(--pill)}
+.cd-extra .danger-link{appearance:none;border:0;background:none;cursor:pointer;color:var(--no);font:500 13px var(--sans);margin-left:auto}
+@media (max-width:560px){.addtr-f{grid-template-columns:1fr 1fr}.addtr-f .btn{grid-column:1/-1;min-height:50px}}

@@ -11,7 +11,7 @@ const D = () => {
   const G = P.D; if (!G) return G;
   if (_src === G && _view) return _view;
   const has = p => (p.sports || ['padel']).includes(C.sport);
-  const isDay = d => dt(d).getDay() === C.wd;
+  const isDay = d => C.extra ? dt(d).getDay() !== 1 : dt(d).getDay() === C.wd;
   const players = G.players.filter(has), Pm = {}; players.forEach(p => Pm[p.id] = p);
   const tournaments = G.tournaments.filter(t => (t.sport || 'padel') === C.sport), tids = new Set(tournaments.map(t => t.id));
   _view = {...G, players, P: Pm, tournaments, tresults: G.tresults.filter(r => tids.has(r.t)),
@@ -46,6 +46,11 @@ const fmtDay = s => { const d = dt(s); return `${WDL[d.getDay()]} ${d.getDate()}
 const shortDay = s => { const d = dt(s); return `${d.getDate()}. ${MON[d.getMonth()]}`; };
 const nameOf = (st, id) => (st && st.names && st.names[id]) || pl(id).name;
 
+function calDays() {
+  const base = wednesdays(), t = todayIso();
+  const extra = D().tdays.filter(x => x.extra && x.day >= t).map(x => x.day);
+  return [...new Set(base.concat(extra))].sort();
+}
 function wednesdays() {
   const out = [], t = P.today(), end = new Date(t); end.setDate(end.getDate() + 61);
   const d = new Date(t); while (d.getDay() !== C.wd) d.setDate(d.getDate() + 1);
@@ -219,14 +224,14 @@ function runningBanner() {
 
 /* ---------------- view: calendar / overview ---------------- */
 function vHome() {
-  const days = wednesdays(), next = days[0];
+  const days = calDays(), next = days[0];
   const me = D().me;
   const nextCard = () => {
     const d = tday(next), s = tsign(next), yes = s.filter(x => x.status === 'ja').length, booked = Object.keys(C.courts).some(k => d[k]), mine = tstatus(next, me.id);
     return `<div class="next">${P.courtArt()}
       <div class="eyebrow">Næste træning · <span class="count">${P.relDay(next)}</span></div>
       <h2>${fmtDay(next)}</h2>
-      <p>Kl. ${C.time} · ${booked ? `${C.bookedTxt(Object.keys(C.courts).filter(k => d[k]).map(courtName))}` : `<span style="color:#F2A93B">${C.notBooked}</span>`} · ${yes} tilmeldt</p>
+      <p>${d.extra ? 'Ekstra træning · ' : ''}Kl. ${esc(d.time || C.time)} · ${booked ? `${C.bookedTxt(Object.keys(C.courts).filter(k => d[k]).map(courtName))}` : `<span style="color:#F2A93B">${C.notBooked}</span>`} · ${yes} tilmeldt</p>
       ${C.pay && d.city && d.door_code ? `<p class="door">Dørkode City <b class="num">${esc(d.door_code)}</b></p>` : ''}
       <div class="row-end"><div class="rsvp" role="group" aria-label="Din tilmelding">${signBtn(next, 'ja', mine)}${signBtn(next, 'nej', mine)}</div></div></div>`;
   };
@@ -238,9 +243,20 @@ function vHome() {
     ${runningBanner()}
     <section class="section" style="margin-top:56px">${podium()}</section>
     <section class="section">${subnav(C.base + '')}
+      ${C.extra ? addTraining() : ''}
       <ol class="cal">${days.map(calRow).join('')}</ol>
     </section>
   </div>`;
+}
+function addTraining() {
+  const t = new Date(P.today()); t.setDate(t.getDate() + 1); if (t.getDay() === 3 || t.getDay() === 1) t.setDate(t.getDate() + 1);
+  return `<details class="addtr"><summary><span class="plus">+</span>Tilføj træning<span class="mute small">på en anden dag end onsdag</span></summary>
+    <div class="addtr-f">
+      <label class="bk-f"><span>Dato</span><input type="date" id="at-day" value="${iso(t)}" min="${todayIso()}"></label>
+      <label class="bk-f"><span>Tidspunkt</span><input id="at-time" placeholder="Fx 17–19" maxlength="20"></label>
+      <button class="btn btn-primary" data-act="t-addtr">Opret træning</button>
+    </div>
+    <p class="small mute">Du bliver selv tilmeldt. Mandag er badmintondag, så den kan ikke vælges.</p></details>`;
 }
 const signBtn = (day, k, mine) => `<button type="button" class="${k}" aria-pressed="${mine === k}" data-act="t-sign" data-day="${day}" data-s="${k}"><span class="pip"></span>${k === 'ja' ? 'Tilmeld' : 'Meld afbud'}</button>`;
 /* Booking: dørkode (City), pris og betaling via MobilePay. */
@@ -284,6 +300,7 @@ function calRow(day) {
   return `<li class="cd ${booked ? 'booked' : 'unbooked'}">
     <div class="cd-icon" title="${booked ? 'Bane booket' : 'Husk at booke bane'}"><span class="w">${WD[d.getDay()]}</span><span class="d num">${d.getDate()}</span><span class="m">${MON[d.getMonth()]}</span></div>
     <div class="cd-main">
+      ${td.extra ? `<div class="cd-extra"><span class="tag">Ekstra træning</span><span>${fmtDay(day)}${td.time ? ` · kl. ${esc(td.time)}` : ''}${td.created_by ? ` · oprettet af ${esc(pl(td.created_by).name)}` : ''}</span>${td.created_by === me.id || P.isAdmin() ? `<button class="link small danger-link" data-act="t-canceltr" data-day="${day}">Aflys</button>` : ''}</div>` : ''}
       <div class="cd-top"><div class="cd-counts num"><span class="c-yes"><b>${yes.length}</b> tilmeldt</span><span class="c-no"><b>${no.length}</b> afbud</span><span class="c-none"><b>${missing.length}</b> mangler svar</span></div>
         <div class="rsvp" role="group" aria-label="Din tilmelding ${fmtDay(day)}">${signBtn(day, 'ja', mine)}${signBtn(day, 'nej', mine)}</div></div>
       ${yes.length ? `<ol class="order">${yes.map((x, i) => `<li class="${x.player_id === me.id ? 'me' : ''}"><span class="n num">${i + 1}</span>${esc(pl(x.player_id).name)}${pl(x.player_id).guest ? ' <em>gæst</em>' : ''}${(P.isAdmin() || pl(x.player_id).guest) && x.player_id !== me.id ? `<button class="x" data-act="t-sign-other" data-day="${day}" data-p="${x.player_id}" data-s="" aria-label="Fjern ${esc(pl(x.player_id).name)}">×</button>` : ''}</li>`).join('')}</ol>` : ''}
@@ -346,7 +363,7 @@ function vPlayers() {
 }
 
 /* ---------------- view: setup ---------------- */
-function defaultDay() { const t = P.today(); const d = new Date(t); while (d.getDay() !== C.wd) d.setDate(d.getDate() + 1); return iso(t.getDay() === C.wd ? t : d); }
+function defaultDay() { if (C.extra && calDays().includes(todayIso())) return todayIso(); const t = P.today(); const d = new Date(t); while (d.getDay() !== C.wd) d.setDate(d.getDate() + 1); return iso(t.getDay() === C.wd ? t : d); }
 function initSetup() {
   const day = defaultDay();
   const yes = D().tsignups.filter(s => s.day === day && s.status === 'ja').map(s => s.player_id);
@@ -534,6 +551,15 @@ async function handle(el) {
   }
   else if (a === 't-court') { const day = el.dataset.day, c = el.dataset.c, on = el.getAttribute('aria-pressed') !== 'true';
     await P.act('padel_training_court', {p_day: day, p_court: c, p_on: on}, on ? C.bookedTxt([courtName(c)]) : 'Booking fjernet').catch(() => {}); }
+  else if (a === 't-addtr') {
+    const day = ($('#at-day') || {}).value, time = ($('#at-time') || {}).value || '';
+    if (!day) { P.toast('Vælg en dato', true); return; }
+    await P.act('padel_training_add', {p_day: day, p_time: time}, `Ekstra træning oprettet ${fmtDay(day)}`).catch(() => {});
+  }
+  else if (a === 't-canceltr') {
+    if (!el.dataset.confirm) { el.dataset.confirm = 1; el.textContent = 'Tryk igen for at aflyse'; return; }
+    await P.act('padel_training_cancel', {p_day: el.dataset.day}, 'Træningen er aflyst').catch(() => {});
+  }
   else if (a === 't-paid') await P.act('padel_training_paid', {p_day: el.dataset.day, p_player_id: +el.dataset.p, p_paid: el.dataset.v === 'true'}, el.dataset.v === 'true' ? 'Markeret som betalt' : 'Markering fjernet').catch(() => {});
   else if (a === 't-copy') {
     const txt = el.dataset.txt; try { await navigator.clipboard.writeText(txt); } catch (_) {}
@@ -654,7 +680,7 @@ return { view, keepScroll: false };
 const RE = b => [new RegExp('^#\\/' + b + '\\/t\\/(\\d+)(\\/(overblik|spillere))?$'), new RegExp('^#\\/' + b + '\\/t\\/(\\d+)')];
 window.Training = makeSport({sport: 'padel', name: 'Træning', base: '#/traening', reT: RE('traening')[0], reT0: RE('traening')[1], wd: 3, time: '18–20',
   label: 'Onsdagstræning', eyebrow: 'Fællestræning · onsdag 18–20', title: 'Onsdags&shy;<br><span class="serif">træning.</span>',
-  courts: {rantz: 'Rantz', city: 'City'}, bookedTxt: n => 'Bane booket hos ' + n.join(' og '), notBooked: 'Bane ikke booket endnu', pay: true});
+  courts: {rantz: 'Rantz', city: 'City'}, bookedTxt: n => 'Bane booket hos ' + n.join(' og '), notBooked: 'Bane ikke booket endnu', pay: true, extra: true});
 window.Badminton = makeSport({sport: 'badminton', name: 'Badminton', base: '#/badminton', reT: RE('badminton')[0], reT0: RE('badminton')[1], wd: 1, time: '20–21',
   label: 'Badminton · mandag', eyebrow: 'Badminton · mandag 20–21', title: 'Mandags&shy;<br><span class="serif">badminton.</span>',
   courts: {rantz: 'Skårup'}, bookedTxt: () => 'Booket i Skårup', notBooked: 'Skårup ikke booket endnu', bookers: false});
