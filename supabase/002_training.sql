@@ -25,3 +25,6 @@
 
 -- padel_calendar_feed (16. dec): padel_cal_tokens (hemmelig kalendernøgle pr. spiller, kun læseadgang til ICS-feedet,
 -- kan ikke bruges til login) + padel_cal_link(p_token, p_reset). Edge-funktion padel-cal (verify_jwt false) serverer feedet.
+
+-- padel_training_beer (16. dec): padel_training_days.beer_by (hvem tager øl med) + padel_training_beer(p_token, p_day, p_take).
+-- Kun padel, kun kommende dage. Man kan ikke tage øllen fra en anden (admin kan). padel_data returnerer tdays.beer.

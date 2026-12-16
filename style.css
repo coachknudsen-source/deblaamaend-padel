@@ -862,3 +862,18 @@ body.is-login{background:var(--ink)}
 .push-prompt .icon{background:transparent;border-color:transparent}
 .bk-links{display:inline-flex;gap:14px}
 .linkbtn{appearance:none;border:0;background:none;padding:0;font:inherit;color:var(--blue);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+/* øl-ansvarlig */
+.beer-svg{width:100%;height:100%;display:block}
+.beer-icon{display:inline-block;width:18px;height:18px;flex:none}
+.order li.has-beer{box-shadow:0 0 0 1px #E9C46A,0 0 0 4px rgba(242,178,51,.14)}
+.order li.has-beer.me{box-shadow:0 0 0 1.5px var(--ink),0 0 0 4px rgba(242,178,51,.22)}
+.beer-row{display:flex;align-items:center;gap:10px;margin-top:var(--s3);font-size:14px;color:var(--ink-2)}
+.beer-row.held .beer-icon{width:22px;height:22px}
+.beer-take{appearance:none;display:inline-flex;align-items:center;gap:10px;padding:6px 6px 6px 10px;border:1px dashed #E0C27A;border-radius:var(--pill);background:#FBF6E8;font:500 14px var(--sans);color:var(--ink-2);cursor:pointer;transition:background .2s,transform .2s var(--ease)}
+.beer-take .beer-icon{width:22px;height:22px;transition:transform .3s var(--ease)}
+.beer-take b{font-weight:600;color:var(--ink);background:var(--surface);border-radius:var(--pill);padding:5px 12px;box-shadow:0 0 0 1px var(--line)}
+.beer-take:hover{background:#F8EFD6}.beer-take:hover .beer-icon{transform:rotate(-12deg)}
+.beer-take:active{transform:scale(.97)}
+.beer-ghost{position:fixed;z-index:60;pointer-events:none;display:block;filter:drop-shadow(0 6px 10px rgba(14,21,37,.25))}
+.small.linkbtn{font-size:13px}
