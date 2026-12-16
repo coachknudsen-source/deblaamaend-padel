@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
 
     const { data: sess } = await sb.from("padel_sessions").select("player_id,last_seen").eq("token", token).maybeSingle();
     if (!sess || Date.now() - new Date(sess.last_seen).getTime() > 4 * 3600e3) return json({ error: "Ikke logget ind" }, 401);
-    const { data: me } = await sb.from("padel_players").select("id,name,is_admin,active").eq("id", sess.player_id).single();
+    const { data: me } = await sb.from("padel_players").select("id,name,is_admin,active,can_matches").eq("id", sess.player_id).single();
     if (!me || !me.active) return json({ error: "Ikke logget ind" }, 401);
 
     const { data: players } = await sb.from("padel_players").select("id,name,sports,guest,active,phone");
@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
       title = "Ekstra padeltræning";
       body = `${first(me.name)} har oprettet træning ${fmt(R)}${td.start_time ? " kl. " + td.start_time : ""}. Er du med?`;
     } else if (event === "match_created" || event === "lineup_published") {
-      if (!me.is_admin) return json({ error: "Kun admin" }, 403);
+      if (!(me.is_admin || (event === "match_created" && me.can_matches))) return json({ error: "Ingen adgang" }, 403);
       const { data: m } = await sb.from("padel_matches").select("id,opponent,match_date,match_time,location").eq("id", +R).maybeSingle();
       if (!m) return json({ error: "Kampen findes ikke" }, 404);
       url = `#/kamp/${m.id}`;

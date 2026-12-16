@@ -141,6 +141,7 @@ function toast(msg, err) {
 
 /* ---------------- selectors ---------------- */
 const isAdmin = () => !!(D && D.me.is_admin);
+const canMatches = () => !!(D && (D.me.is_admin || D.me.can_matches));
 const sp = p => (p && p.sports) || ['padel'];
 const hasPadel = () => sp(D.me).includes('padel'), hasBad = () => sp(D.me).includes('badminton');
 const active = () => D.players.filter(p => p.active && !p.guest && sp(p).includes('padel'));
@@ -251,8 +252,8 @@ function vKampe() {
       <div class="stat"><b class="num">${myCount}</b><span>gange på holdet</span></div>
     </div>
     <section class="section">
-      <div class="section-head"><h2 class="h2">Kommende kampe</h2>${isAdmin() ? '<a class="btn btn-blue btn-sm" href="#/admin/ny">Opret kamp</a>' : ''}</div>
-      ${up.length ? `<ol class="fixtures">${up.map(fixture).join('')}</ol>` : `<div class="empty"><span class="serif">Intet på programmet endnu</span>${isAdmin() ? '<a class="btn btn-primary" style="margin-top:16px" href="#/admin/ny">Opret første kamp</a>' : 'Kampene dukker op her.'}</div>`}
+      <div class="section-head"><h2 class="h2">Kommende kampe</h2>${canMatches() ? '<a class="btn btn-blue btn-sm" href="#/admin/ny">Opret kamp</a>' : ''}</div>
+      ${up.length ? `<ol class="fixtures">${up.map(fixture).join('')}</ol>` : `<div class="empty"><span class="serif">Intet på programmet endnu</span>${canMatches() ? '<a class="btn btn-primary" style="margin-top:16px" href="#/admin/ny">Opret første kamp</a>' : 'Kampene dukker op her.'}</div>`}
     </section>
     ${past.length ? `<section class="section"><div class="section-head"><h2 class="h2">Spillet</h2><span class="mute small">${plural(past.length,'kamp','kampe')}</span></div><ol class="fixtures">${past.map(fixture).join('')}</ol></section>` : ''}
   </div>`;
@@ -274,7 +275,7 @@ function vKamp(id) {
         <div class="eyebrow">${m.home ? 'Hjemmekamp' : 'Udekamp'} · ${past ? 'Spillet' : relDay(m.date)}</div>
         <h1 class="display" style="margin-top:14px">${esc(m.opponent)}</h1>
       </div>
-      ${isAdmin() ? `<div class="actions"><a class="btn btn-sm" href="#/admin/kamp/${m.id}">Redigér</a><a class="btn btn-blue btn-sm" href="#/admin/hold/${m.id}">${hasL ? 'Ret opstilling' : 'Sæt hold'}</a></div>` : ''}
+      ${canMatches() ? `<div class="actions"><a class="btn btn-sm" href="#/admin/kamp/${m.id}">Redigér</a>${isAdmin() ? `<a class="btn btn-blue btn-sm" href="#/admin/hold/${m.id}">${hasL ? 'Ret opstilling' : 'Sæt hold'}</a>` : ''}</div>` : ''}
     </section>
     <div class="match-facts">
       <div class="fact"><span class="eyebrow">Dato</span><b>${longDate(m.date)}</b></div>
@@ -353,7 +354,7 @@ function vMatchForm(id) {
   const row = (lab, html, hint) => `<div class="ts-row mf-row"><span class="ts-lab">${lab}</span><div class="mf-ctl">${html}${hint ? `<span class="hint">${hint}</span>` : ''}</div></div>`;
   return `<div class="wrap view mform">
     <a class="back" href="${id ? '#/kamp/' + id : '#/kampe'}">← Tilbage</a>
-    <header class="ts-hero"><div class="eyebrow">Admin · ${id ? 'Redigér kamp' : 'Ny kamp'}</div><h1 class="display" style="margin-top:18px">${id ? esc(m.opponent) : 'Ny<br><span class="serif">kamp.</span>'}</h1></header>
+    <header class="ts-hero"><div class="eyebrow">Kampe · ${id ? "Redigér kamp" : "Ny kamp"}</div><h1 class="display" style="margin-top:18px">${id ? esc(m.opponent) : 'Ny<br><span class="serif">kamp.</span>'}</h1></header>
     <form id="matchf" class="mf" autocomplete="off">
       <section class="ts-step"><span class="ts-num">01</span><div class="ts-body"><h2 class="h2">Modstander</h2>
         <input class="mf-big" id="f-opp" name="opponent" required maxlength="60" value="${esc(m.opponent||'')}" placeholder="Fx Padel Club Nord 2" aria-label="Modstander">
@@ -505,7 +506,7 @@ function vAdmin() {
         <div class="section-head"><h2 class="h2">Truppen</h2><span class="mute small">${active().length} aktive</span></div>
         <ul class="list">${D.players.map(p => `<li style="${p.active ? '' : 'opacity:.5'}"><div class="grow" style="display:flex;align-items:center;gap:12px">${mono(p)}<div><b>${esc(p.name)}</b><span>${!p.active ? 'Inaktiv' : p.guest ? 'Gæst' : p.has_password ? (p.id === D.me.id ? 'Admin' : 'Har valgt kode') : 'Har ikke logget ind endnu'}</span></div></div>
           ${p.id !== D.me.id && p.has_password && !p.guest ? `<button class="btn btn-sm btn-ghost" data-act="resetpw" data-p="${p.id}">Nulstil kode</button>` : ''}
-          <span class="sport-tg" role="group" aria-label="Adgang for ${esc(p.name)}">${[['padel','Padel'],['badminton','Badminton']].map(([k, t]) => `<button type="button" aria-pressed="${sp(p).includes(k)}" data-act="sport" data-p="${p.id}" data-s="${k}">${t}</button>`).join('')}</span>
+          <span class="sport-tg" role="group" aria-label="Adgang for ${esc(p.name)}">${[['padel','Padel'],['badminton','Badminton']].map(([k, t]) => `<button type="button" aria-pressed="${sp(p).includes(k)}" data-act="sport" data-p="${p.id}" data-s="${k}">${t}</button>`).join('')}${p.id !== D.me.id && !p.guest ? `<button type="button" aria-pressed="${!!p.can_matches}" data-act="canmatch" data-p="${p.id}" title="Må oprette og redigere kampe">Opretter kampe</button>` : ''}</span>
           ${p.id !== D.me.id ? `<button class="btn btn-sm" data-act="toggleactive" data-p="${p.id}" data-a="${p.active ? 0 : 1}">${p.active ? 'Deaktivér' : 'Aktivér'}</button>` : ''}</li>`).join('')}</ul>
         <form id="addpf" class="inline-form"><label class="sr" for="np">Ny spiller</label><input class="input" id="np" name="name" placeholder="Navn på ny spiller" maxlength="30" required><button class="btn btn-primary" style="height:48px">Tilføj</button></form>
       </section>
@@ -574,8 +575,8 @@ function render(quiet) {
     else if (h === '#/oversigt') { html = vOversigt(); title = 'Overblik — De Blå Mænd'; }
     else if (h === '#/profil') html = vProfil();
     else if (isAdmin() && h === '#/admin') html = vAdmin();
-    else if (isAdmin() && h === '#/admin/ny') html = vMatchForm(null);
-    else if (isAdmin() && (m = h.match(/^#\/admin\/kamp\/(\d+)$/))) html = vMatchForm(+m[1]);
+    else if (canMatches() && h === '#/admin/ny') html = vMatchForm(null);
+    else if (canMatches() && (m = h.match(/^#\/admin\/kamp\/(\d+)$/))) html = vMatchForm(+m[1]);
     else if (isAdmin() && (m = h.match(/^#\/admin\/hold\/(\d+)$/))) html = vLineup(+m[1]);
     else if (h === '#/kampe') html = vKampe();
     else if (window.Training) { html = window.Training.view('#/traening'); title = 'Træning — De Blå Mænd'; }
@@ -606,7 +607,7 @@ async function handle(el, e) {
   }
   else if (a === 'delmatch') {
     if (!el.dataset.confirm) { el.dataset.confirm = 1; el.textContent = 'Tryk igen for at slette'; return; }
-    await act('padel_delete_match', {p_match_id: +el.dataset.m}, 'Kampen er slettet').then(() => location.hash = '#/kampe').catch(() => {});
+    await act('padel_match_remove', {p_match_id: +el.dataset.m}, 'Kampen er slettet').then(() => location.hash = '#/kampe').catch(() => {});
   }
   else if (a === 'lu-save') {
     const slots = Object.entries(LU.slots).filter(([, v]) => v).map(([k, v]) => { const [round, dbl, slot] = k.split('-').map(Number); return {round, dbl, slot, player_id: v}; });
@@ -636,6 +637,7 @@ async function handle(el, e) {
   else if (a === 'push-off') { await disablePush(); pushCache = null; refreshPush(); }
   else if (a === 'push-test') { const r = await notify('test', 'x'); toast(r.sent ? 'Testbeskeden er sendt' : (r.error || r.note || 'Ingen telefoner modtog beskeden'), !r.sent); }
   else if (a === 'push-hide') { localStorage.setItem('dbm-push-hide', '1'); render(true); }
+  else if (a === 'canmatch') { const p = pl(+el.dataset.p), on = !p.can_matches; await act('padel_player_matches', {p_player_id: p.id, p_on: on}, on ? `${p.name} kan nu oprette kampe` : `${p.name} kan ikke længere oprette kampe`).catch(() => {}); }
   else if (a === 'phone-skip') { sessionStorage.setItem('dbm-phone-skip', '1'); render(); }
   else if (a === 'sport') {
     const p = pl(+el.dataset.p), k = el.dataset.s, cur = sp(p), next = cur.includes(k) ? cur.filter(x => x !== k) : cur.concat(k);
