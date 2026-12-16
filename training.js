@@ -604,15 +604,19 @@ async function handle(el) {
   if (a === 't-sign' || a === 't-sign-other') {
     const day = el.dataset.day, s = el.dataset.s, pid = el.dataset.p ? +el.dataset.p : null;
     const cur = tstatus(day, pid || D0.me.id), next = a === 't-sign' && cur === s ? '' : s;
-    await P.act('padel_training_signup', {p_day: day, p_player_id: pid, p_status: next}, next === 'ja' ? 'Du er tilmeldt' : next === 'nej' ? 'Afbud registreret' : 'Svar fjernet').catch(() => {});
+    const who = pid || D0.me.id;
+    await P.act('padel_training_signup', {p_day: day, p_player_id: pid, p_status: next}, next === 'ja' ? 'Du er tilmeldt' : next === 'nej' ? 'Afbud registreret' : 'Svar fjernet',
+      d => { d.tsignups = d.tsignups.filter(x => !(x.day === day && x.player_id === who)); if (next) d.tsignups.push({day, player_id: who, status: next}); }).catch(() => {});
   }
   else if (a === 't-court') { const day = el.dataset.day, c = el.dataset.c, on = el.getAttribute('aria-pressed') !== 'true';
-    await P.act('padel_training_court', {p_day: day, p_court: c, p_on: on}, on ? C.bookedTxt([courtName(c)]) : 'Booking fjernet').catch(() => {}); }
+    await P.act('padel_training_court', {p_day: day, p_court: c, p_on: on}, on ? C.bookedTxt([courtName(c)]) : 'Booking fjernet',
+      d => { let r = d.tdays.find(x => x.day === day); if (!r) { r = {day}; d.tdays.push(r); } r[c] = on; }).catch(() => {}); }
   else if (a === 't-open') { S.open[el.dataset.day] = 1; P.render(true); }
   else if (a === 't-beer') {
     const day = el.dataset.day, take = !!el.dataset.take, src = document.querySelector(`[data-beer="${day}"]`), from = src && src.getBoundingClientRect();
-    const ok = await P.act('padel_training_beer', {p_day: day, p_take: take}, take ? 'Du tager øl med. Skål!' : 'Øllen er ledig igen').then(() => true).catch(() => false);
-    if (ok) requestAnimationFrame(() => flyBeer(day, from));
+    let flown = false;
+    await P.act('padel_training_beer', {p_day: day, p_take: take}, take ? 'Du tager øl med. Skål!' : 'Øllen er ledig igen',
+      d => { let r = d.tdays.find(x => x.day === day); if (!r) { r = {day}; d.tdays.push(r); } r.beer = take ? d.me.id : null; flown = true; requestAnimationFrame(() => flyBeer(day, from)); }).catch(() => {});
   }
   else if (a === 't-addtr') {
     const day = ($('#at-day') || {}).value, time = ($('#at-time') || {}).value || '';

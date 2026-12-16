@@ -7,7 +7,7 @@ const $ = s => document.querySelector(s);
 
 /* ---------------- state ---------------- */
 // Delelink: ?logud rydder et evt. gemt login på enheden, så man altid starter på "Hvem er du?".
-if (/[?&]logud\b/.test(location.search)) { localStorage.removeItem(TK); localStorage.removeItem(LAST); history.replaceState(null, '', location.pathname + '#/login'); }
+if (/[?&]logud\b/.test(location.search)) { localStorage.removeItem(TK); localStorage.removeItem('dbm-cache'); localStorage.removeItem(LAST); history.replaceState(null, '', location.pathname + '#/login'); }
 let token = localStorage.getItem(TK);
 let D = null;          // server data
 const LAST = 'dbm-last-name'; // navnet der sidst loggede ind på enheden (ikke hemmeligt)
@@ -114,18 +114,25 @@ function pushBox(state) {
 let pushCache = null;
 function refreshPush() { pushState().then(st => { if (st !== pushCache) { pushCache = st; if (location.hash === '#/profil') render(true); } }).catch(() => {}); }
 
-async function act(fn, args, okMsg) {
+// opt: ændr D med det samme (optimistisk), så knappen reagerer uden at vente på serveren.
+async function act(fn, args, okMsg, opt) {
+  if (opt && D) { try { opt(D); D = {...D}; render(true); } catch (_) {} }
   try { const r = await rpc(fn, {p_token: token, ...args}); if (okMsg) toast(okMsg); await load(true); return r; }
-  catch (e) { toast(e.message, true); throw e; }
+  catch (e) { toast(e.message, true); if (opt) load(true).catch(() => {}); throw e; }
+}
+const CACHE = 'dbm-cache';
+function setData(raw) {
+  D = raw; D.P = {}; D.players.forEach(p => D.P[p.id] = p);
+  D.matches.sort((x, y) => (x.date + ' ' + (x.time || '99:99')).localeCompare(y.date + ' ' + (y.time || '99:99')) || x.id - y.id); // altid kronologisk
 }
 async function load(quiet) {
   if (!token) return;
-  D = await rpc('padel_data', {p_token: token});
-  D.P = {}; D.players.forEach(p => D.P[p.id] = p);
-  D.matches.sort((x, y) => (x.date + ' ' + (x.time || '99:99')).localeCompare(y.date + ' ' + (y.time || '99:99')) || x.id - y.id); // altid kronologisk
+  const raw = await rpc('padel_data', {p_token: token});
+  try { localStorage.setItem(CACHE, JSON.stringify(raw)); } catch (_) {}
+  setData(raw);
   render(quiet);
 }
-function logoutLocal() { token = null; D = null; localStorage.removeItem(TK); location.hash = '#/login'; render(); }
+function logoutLocal() { token = null; D = null; localStorage.removeItem(TK); localStorage.removeItem(CACHE); location.hash = '#/login'; render(); }
 
 /* Automatisk log ud efter 4 timers inaktivitet (serveren håndhæver det samme). */
 const IDLE_MS = 4 * 3600e3, LA = 'dbm-padel-active';
@@ -650,7 +657,9 @@ async function handle(el, e) {
   else if (a === 'pwshow') { const p = $('#pw'), on = p.type === 'password'; p.type = on ? 'text' : 'password'; const p2 = $('#pw2'); if (p2) p2.type = p.type; el.textContent = on ? 'Skjul' : 'Vis'; el.setAttribute('aria-label', on ? 'Skjul adgangskode' : 'Vis adgangskode'); p.focus(); }
   else if (a === 'signup') {
     const mid = +el.dataset.m, s = el.dataset.s, cur = mine(mid);
-    await act('padel_set_signup', {p_match_id: mid, p_status: cur === s ? '' : s}, cur === s ? 'Dit svar er fjernet' : `Gemt · ${STATUS[s]}`).catch(() => {});
+    const nx = cur === s ? '' : s;
+    await act('padel_set_signup', {p_match_id: mid, p_status: nx}, nx ? `Gemt · ${STATUS[s]}` : 'Dit svar er fjernet',
+      d => { d.signups = d.signups.filter(x => !(x.match_id === mid && x.player_id === d.me.id)); if (nx) d.signups.push({match_id: mid, player_id: d.me.id, status: nx}); }).catch(() => {});
   }
   else if (a === 'adminsig') {
     const mid = +el.dataset.m, pid = +el.dataset.p, next = {'':'ja', ja:'maaske', maaske:'nej', nej:''}[statusOf(mid, pid)];
@@ -770,12 +779,14 @@ document.addEventListener('input', e => {
   box.innerHTML = q ? `<a class="link small" href="${esc(mapsUrl(q, true))}" target="_blank" rel="noopener">${pin} Tjek placeringen på kortet</a>` : '';
 });
 
-window.PADEL = {notify, pushState, isIOS, isStandalone, 
+window.PADEL = {setData, notify, pushState, isIOS, isStandalone, 
   get D() { return D; }, get token() { return token; },
   rpc, act, load, render, toast, esc, mono, person, plural, courtArt,
   dt, today, daysTo, relDay, longDate, MON, MONL, WD, WDL, TONES, ini, isAdmin, pl, active
 };
 idleCheck();
 render();
-if (token) load().catch(e => toast(e.message, true));
+// Vis sidst kendte data med det samme, og hent friske data bagefter.
+if (token) { try { const c = JSON.parse(localStorage.getItem(CACHE) || 'null'); if (c && c.me) { setData(c); render(); } } catch (_) {} }
+if (token) load(!!D).catch(e => toast(e.message, true));
 })();
