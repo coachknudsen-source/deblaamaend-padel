@@ -586,13 +586,22 @@ async function getCalKey(reset) {
 const notFound = () => `<div class="wrap view"><div class="empty section"><span class="serif">Siden findes ikke</span><a class="link" href="#/traening">Til forsiden</a></div></div>`;
 
 /* ---------------- nav + router ---------------- */
+// Ikoner til menulinjen på mobil (streg, 24px).
+const NAVI = (() => { const w = d => `<svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  return {
+    cal: w('<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 14.5l2 2 4-4"/>'),
+    shield: w('<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.2-7.5 9.5-4.3-1.3-7.5-4.9-7.5-9.5V6z"/><path d="M8.5 12.5l2.3 2.3 4.7-4.8"/>'),
+    grid: w('<rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M3.5 9.5h17M3.5 15h17M9.5 4v16"/>'),
+    shuttle: w('<circle cx="8" cy="16" r="3.2"/><path d="M10.3 13.7L18 6M10.3 13.7L13.5 4.5M10.3 13.7l9.2-3.2M13.5 4.5L18 6l1.5 4.5"/>'),
+    sliders: w('<path d="M5 6h9M18 6h1M5 12h3M12 12h7M5 18h11M20 18h-1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2" transform="translate(-1 0)"/>'),
+  }; })();
 function renderNav(h) {
   if (!D) { $('#nav').innerHTML = ''; return; }
   const cur = h.startsWith('#/badminton') ? '#/badminton' : h.startsWith('#/kamp/') || h === '#/kampe' ? '#/kampe' : !h.startsWith('#/') || h === '#/' ? '#/traening' : h.startsWith('#/kamp/') ? '#/kampe' : h.startsWith('#/admin') ? '#/admin' : h.startsWith('#/traening') ? '#/traening' : h;
-  const items = hasPadel() ? [['#/traening','Træning'],['#/kampe','Kampe'],['#/oversigt','Overblik']] : [];
-  if (hasBad()) items.push(['#/badminton','Badminton']);
-  if (isAdmin()) items.push(['#/admin','Admin']);
-  $('#nav').innerHTML = items.map(([href, t]) => `<a href="${href}" ${cur === href ? 'aria-current="page"' : ''}>${t}</a>`).join('')
+  const items = hasPadel() ? [['#/traening','Træning','cal'],['#/kampe','Kampe','shield'],['#/oversigt','Overblik','grid']] : [];
+  if (hasBad()) items.push(['#/badminton','Badminton','shuttle']);
+  if (isAdmin()) items.push(['#/admin','Admin','sliders']);
+  $('#nav').innerHTML = items.map(([href, t, ic]) => `<a href="${href}" ${cur === href ? 'aria-current="page"' : ''}>${NAVI[ic]}<span>${t}</span></a>`).join('')
     + `<a class="me" href="#/profil" ${cur === '#/profil' ? 'aria-current="page"' : ''} aria-label="Din profil">${mono(D.me)}<span>${esc(D.me.name.split(' ')[0])}</span></a>`;
 }
 function render(quiet) {
