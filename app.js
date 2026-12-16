@@ -53,6 +53,58 @@ async function rpc(fn, args = {}) {
   }
   return body;
 }
+/* ---------------- adviseringer (web push) ---------------- */
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushCapable = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+let swReg = null;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; }).catch(() => {});
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushState() {
+  if (!pushCapable()) return isIOS() && !isStandalone() ? 'ios-install' : 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  const reg = swReg || await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  return sub && Notification.permission === 'granted' ? 'on' : 'off';
+}
+async function enablePush() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { toast('Du har ikke givet tilladelse til adviseringer', true); return false; }
+  const st = await rpc('padel_push_status', {p_token: token});
+  const reg = swReg || await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64u(st.public_key)});
+  const j = sub.toJSON();
+  await rpc('padel_push_subscribe', {p_token: token, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth});
+  notify('test', 'x');
+  toast('Adviseringer er slået til');
+  return true;
+}
+async function disablePush() {
+  const reg = swReg || await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+  if (sub) { await rpc('padel_push_unsubscribe', {p_token: token, p_endpoint: sub.endpoint}).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
+  toast('Adviseringer er slået fra');
+}
+// Beder serveren sende en advisering. Modtagere og tekst bestemmes på serveren.
+async function notify(event, ref) {
+  try {
+    const r = await fetch(`${C.url}/functions/v1/padel-push`, {method: 'POST', headers: {'apikey': C.key, 'Content-Type': 'application/json'}, body: JSON.stringify({token, event, ref: String(ref)})});
+    return await r.json().catch(() => ({}));
+  } catch (_) { return {}; }
+}
+function pushBox(state) {
+  const head = '<div class="section-head" style="margin-bottom:16px"><h2 class="h2">Adviseringer</h2></div>';
+  const why = '<p class="small mute" style="margin:0 0 16px;max-width:52ch">Få besked på telefonen om ekstra træninger, nye kampe, når du er sat på holdet, og når du skal betale for banen.</p>';
+  if (state === 'ios-install') return `<section class="section push-box">${head}${why}
+    <ol class="push-steps"><li>Åbn siden i <b>Safari</b>.</li><li>Tryk på <b>Del</b>-knappen <span class="mute">(firkanten med pilen)</span>.</li><li>Vælg <b>Føj til hjemmeskærm</b>.</li><li>Åbn <b>Blå Mænd</b> fra hjemmeskærmen, log ind, og slå adviseringer til her.</li></ol></section>`;
+  if (state === 'unsupported') return `<section class="section push-box">${head}<p class="small mute">Din browser understøtter ikke adviseringer. Prøv Chrome på Android eller Safari på iPhone (iOS 16.4 eller nyere).</p></section>`;
+  if (state === 'denied') return `<section class="section push-box">${head}<p class="small mute">Adviseringer er blokeret for siden. Slå dem til i telefonens indstillinger under Blå Mænd eller browseren, og kom tilbage hertil.</p></section>`;
+  return `<section class="section push-box">${head}${why}
+    <div class="actions">${state === 'on' ? '<span class="badge badge-blue">Slået til på denne telefon</span><button class="btn" data-act="push-test">Send en test</button><button class="btn btn-ghost" data-act="push-off">Slå fra</button>' : '<button class="btn btn-blue btn-lg" data-act="push-on">Slå adviseringer til</button>'}</div></section>`;
+}
+let pushCache = null;
+function refreshPush() { pushState().then(st => { if (st !== pushCache) { pushCache = st; if (location.hash === '#/profil') render(true); } }).catch(() => {}); }
+
 async function act(fn, args, okMsg) {
   try { const r = await rpc(fn, {p_token: token, ...args}); if (okMsg) toast(okMsg); await load(true); return r; }
   catch (e) { toast(e.message, true); throw e; }
@@ -475,6 +527,7 @@ function vPhone() {
 function vProfil() {
   return `<div class="wrap view">
     <section class="hero" style="grid-template-columns:1fr"><div><div class="eyebrow">Din profil</div><h1 class="display" style="margin-top:18px">${esc(D.me.name.split(' ')[0])}<span class="serif">.</span></h1></div></section>
+    ${pushBox(pushCache || 'off')}
     <form id="phonef" class="form section" style="margin-top:48px">
       <div class="section-head" style="margin-bottom:24px"><h2 class="h2">Mobilnummer</h2></div>
       <div class="field"><label for="ph">Bruges til MobilePay, når du booker</label><input class="input" id="ph" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" value="${esc(D.me.phone || '')}" placeholder="Fx 20 30 40 50"></div>
@@ -529,6 +582,7 @@ function render(quiet) {
     else html = '<div class="wrap"><div class="skel"></div><div class="skel"></div></div>';
   }
   document.title = title;
+  if (h === '#/profil' && token) refreshPush();
   document.documentElement.classList.toggle('sport-badminton', !!D && (h.startsWith('#/badminton') || (!hasPadel() && h !== '#/profil')));
   renderNav(h);
   $('#app').innerHTML = html;
@@ -557,7 +611,7 @@ async function handle(el, e) {
   else if (a === 'lu-save') {
     const slots = Object.entries(LU.slots).filter(([, v]) => v).map(([k, v]) => { const [round, dbl, slot] = k.split('-').map(Number); return {round, dbl, slot, player_id: v}; });
     const pub = el.dataset.pub === '1', mid = LU.mid;
-    await act('padel_save_lineup', {p_match_id: mid, p_slots: slots, p_published: pub}, pub ? 'Holdet er offentliggjort' : 'Kladden er gemt').then(() => { if (pub) location.hash = '#/kamp/' + mid; }).catch(() => {});
+    await act('padel_save_lineup', {p_match_id: mid, p_slots: slots, p_published: pub}, pub ? 'Holdet er offentliggjort' : 'Kladden er gemt').then(() => { if (pub) { notify('lineup_published', mid); location.hash = '#/kamp/' + mid; } }).catch(() => {});
   }
   else if (a === 'lu-suggest') {
     const m = D.matches.find(x => x.id === LU.mid), sg = m && suggestLineup(m); if (!sg || !sg.pairs) return;
@@ -578,6 +632,10 @@ async function handle(el, e) {
     if (!el.dataset.confirm) { el.dataset.confirm = 1; el.textContent = 'Bekræft nulstilling'; return; }
     await act('padel_update_player', {p_player_id: +el.dataset.p, p_name: null, p_active: null, p_reset_password: true}, 'Koden er nulstillet. Spilleren vælger en ny ved næste login.').catch(() => {});
   }
+  else if (a === 'push-on') { el.disabled = true; try { await enablePush(); } catch (e) { toast(e.message || 'Kunne ikke slå adviseringer til', true); } pushCache = null; refreshPush(); }
+  else if (a === 'push-off') { await disablePush(); pushCache = null; refreshPush(); }
+  else if (a === 'push-test') { const r = await notify('test', 'x'); toast(r.sent ? 'Testbeskeden er sendt' : (r.error || r.note || 'Ingen telefoner modtog beskeden'), !r.sent); }
+  else if (a === 'push-hide') { localStorage.setItem('dbm-push-hide', '1'); render(true); }
   else if (a === 'phone-skip') { sessionStorage.setItem('dbm-phone-skip', '1'); render(); }
   else if (a === 'sport') {
     const p = pl(+el.dataset.p), k = el.dataset.s, cur = sp(p), next = cur.includes(k) ? cur.filter(x => x !== k) : cur.concat(k);
@@ -622,6 +680,7 @@ document.addEventListener('submit', async e => {
     } else if (f.id === 'matchf') {
       const id = (location.hash.match(/kamp\/(\d+)/) || [])[1];
       const mid = await act('padel_save_match', {p_match: {...fd, id: id ? +id : null, home: fd.home === 'true'}}, id ? 'Kampen er opdateret' : 'Kampen er oprettet');
+      if (!id && mid) notify('match_created', mid);
       location.hash = '#/kamp/' + (id || mid);
     } else if (f.id === 'addpf') {
       await act('padel_add_player', {p_name: fd.name}, `${fd.name} er tilføjet`);
@@ -640,7 +699,7 @@ document.addEventListener('input', e => {
   box.innerHTML = q ? `<a class="link small" href="${esc(mapsUrl(q, true))}" target="_blank" rel="noopener">${pin} Tjek placeringen på kortet</a>` : '';
 });
 
-window.PADEL = {
+window.PADEL = {notify, pushState, isIOS, isStandalone, 
   get D() { return D; }, get token() { return token; },
   rpc, act, load, render, toast, esc, mono, person, plural, courtArt,
   dt, today, daysTo, relDay, longDate, MON, MONL, WD, WDL, TONES, ini, isAdmin, pl, active

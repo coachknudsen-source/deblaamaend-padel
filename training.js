@@ -241,12 +241,18 @@ function vHome() {
       <div class="hero-meta">${nextCard()}</div>
     </section>
     ${runningBanner()}
+    ${pushPrompt()}
     <section class="section" style="margin-top:56px">${podium()}</section>
     <section class="section">${subnav(C.base + '')}
       ${C.extra ? addTraining() : ''}
       <ol class="cal">${days.map(calRow).join('')}</ol>
     </section>
   </div>`;
+}
+function pushPrompt() {
+  if (localStorage.getItem('dbm-push-hide') || !('Notification' in window || P.isIOS())) return '';
+  if ('Notification' in window && Notification.permission !== 'default') return '';
+  return `<div class="push-prompt"><div><b>Få besked på telefonen</b><span>Om ekstra træninger, nye kampe og når du er sat på holdet.</span></div><a class="btn btn-sm btn-blue" href="#/profil">Slå til</a><button class="icon" data-act="push-hide" aria-label="Skjul">×</button></div>`;
 }
 function addTraining() {
   const t = new Date(P.today()); t.setDate(t.getDate() + 1); if (t.getDay() === 3 || t.getDay() === 1) t.setDate(t.getDate() + 1);
@@ -277,7 +283,7 @@ function bookingBox(day, td, yes, bk) {
   }
   if (per && (iAmBooker || P.isAdmin()) && payers.length) {
     const nPaid = payers.filter(id => paid.has(id)).length;
-    pay += `<div class="bk-col"><div class="bk-col-h"><span class="eyebrow">Betalinger · ${nPaid} af ${payers.length}</span><button class="link small" data-act="t-copy" data-txt="${esc(msg)}">Kopiér besked til holdet</button></div>
+    pay += `<div class="bk-col"><div class="bk-col-h"><span class="eyebrow">Betalinger · ${nPaid} af ${payers.length}</span><span class="bk-links">${nPaid < payers.length ? `<button class="link small" data-act="t-remind" data-day="${day}">Send påmindelse</button>` : ''}<button class="link small" data-act="t-copy" data-txt="${esc(msg)}">Kopiér besked</button></span></div>
       <div class="bk-chips">${payers.map(id => `<button type="button" class="bk-chip ${paid.has(id) ? 'on' : ''}" aria-pressed="${paid.has(id)}" data-act="t-paid" data-day="${day}" data-p="${id}" data-v="${!paid.has(id)}">${paid.has(id) ? '✓ ' : ''}${esc(pl(id).name)}</button>`).join('')}</div>
       ${iAmBooker && !(me.phone || pl(me.id).phone) ? `<label class="bk-phone"><span>Dit MobilePay-nummer, så de andre kan betale dig</span><input data-tphone="1" inputmode="tel" placeholder="Fx 20 30 40 50" maxlength="16"></label>` : ''}</div>`;
   }
@@ -554,11 +560,16 @@ async function handle(el) {
   else if (a === 't-addtr') {
     const day = ($('#at-day') || {}).value, time = ($('#at-time') || {}).value || '';
     if (!day) { P.toast('Vælg en dato', true); return; }
-    await P.act('padel_training_add', {p_day: day, p_time: time}, `Ekstra træning oprettet ${fmtDay(day)}`).catch(() => {});
+    const ok = await P.act('padel_training_add', {p_day: day, p_time: time}, `Ekstra træning oprettet ${fmtDay(day)}`).then(() => true).catch(() => false);
+    if (ok) P.notify('training_added', day);
   }
   else if (a === 't-canceltr') {
     if (!el.dataset.confirm) { el.dataset.confirm = 1; el.textContent = 'Tryk igen for at aflyse'; return; }
     await P.act('padel_training_cancel', {p_day: el.dataset.day}, 'Træningen er aflyst').catch(() => {});
+  }
+  else if (a === 't-remind') {
+    const r = await P.notify('pay_reminder', el.dataset.day);
+    P.toast(r.sent ? `Påmindelse sendt til ${r.sent} ${r.sent === 1 ? 'telefon' : 'telefoner'}` : (r.note || r.error || 'Ingen af dem, der mangler at betale, har slået adviseringer til'), !r.sent);
   }
   else if (a === 't-paid') await P.act('padel_training_paid', {p_day: el.dataset.day, p_player_id: +el.dataset.p, p_paid: el.dataset.v === 'true'}, el.dataset.v === 'true' ? 'Markeret som betalt' : 'Markering fjernet').catch(() => {});
   else if (a === 't-copy') {
