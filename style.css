@@ -977,3 +977,5 @@ body.is-login{background:var(--ink)}
 .ss-nytaar .ss-emb{height:auto}
 @media (max-width:760px){.ss-jul .ss-brand{width:40px;left:-8px;top:-6px}.ss-nytaar .ss-brand{left:38px;top:-4px}}
 .jul-ny .jul-title em{color:#F2D58A}
+.ss-o{position:relative;display:inline-block}
+.ss-jul .ss-ohat{left:-.08em;top:-.2em;width:.64em;height:auto;rotate:-14deg}

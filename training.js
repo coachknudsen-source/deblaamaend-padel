@@ -758,7 +758,7 @@ return { view, keepScroll: false };
 
 const RE = b => [new RegExp('^#\\/' + b + '\\/t\\/(\\d+)(\\/(overblik|spillere))?$'), new RegExp('^#\\/' + b + '\\/t\\/(\\d+)')];
 window.Training = makeSport({sport: 'padel', name: 'Træning', base: '#/traening', reT: RE('traening')[0], reT0: RE('traening')[1], wd: 3, time: '', timeEdit: true,
-  label: 'Onsdagstræning', eyebrow: 'Fællestræning · onsdag', title: 'Onsdags&shy;<br><span class="serif">træning.</span>',
+  label: 'Onsdagstræning', eyebrow: 'Fællestræning · onsdag', title: '<span class="ss-o">O</span>nsdags&shy;<br><span class="serif">træning.</span>',
   courts: {rantz: 'Rantz', city: 'City'}, bookedTxt: n => 'Bane booket hos ' + n.join(' og '), notBooked: 'Bane ikke booket endnu', pay: true, extra: true});
 window.Badminton = makeSport({sport: 'badminton', name: 'Badminton', base: '#/badminton', reT: RE('badminton')[0], reT0: RE('badminton')[1], wd: 1, time: '20–21',
   label: 'Badminton · mandag', eyebrow: 'Badminton · mandag 20–21', title: 'Mandags&shy;<br><span class="serif">badminton.</span>',

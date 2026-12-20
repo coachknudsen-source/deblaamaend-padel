@@ -1,5 +1,6 @@
 /* De Blå Mænd — sæsontema i december (efter telefonens dato).
-   1.–24. december: juletema. Sne på alle sider, nissehue på logoet og en
+   1.–24. december: juletema. Sne på alle sider, nissehue på O'et i "Onsdagstræning"
+                     og på login-logoet, og en
                      "Glædelig Jul"-hilsen med sne, når man åbner siden.
    25.–31. december: nytårstema. Guldkonfetti på alle sider, guldstjerne på logoet
                      og en "Godt Nytår"-hilsen med fyrværkeri.
@@ -29,8 +30,10 @@
 
   // ---------- tema på hele siden ----------
   const dress = () => {
+    // Jul: nissehuen sidder på det store O i "Onsdagstræning". Nytår: stjerne på logoet.
+    if (JUL) document.querySelectorAll('.ss-o').forEach(o => { if (!o.querySelector('.ss-deco')) o.insertAdjacentHTML('beforeend', HAT('ss-deco ss-ohat')); });
     const br = document.querySelector('.brand');
-    if (br && !br.querySelector('.ss-deco')) br.insertAdjacentHTML('afterbegin', deco('ss-deco ss-brand'));
+    if (!JUL && br && !br.querySelector('.ss-deco')) br.insertAdjacentHTML('afterbegin', deco('ss-deco ss-brand'));
     // Det store logo på login-siden
     document.querySelectorAll('.lg-emblem').forEach(img => {
       const st = img.parentElement;
