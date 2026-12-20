@@ -965,7 +965,8 @@ body.is-login{background:var(--ink)}
 .jul-go:hover{background:#F2D58A}
 .jul-go:focus-visible{outline:2px solid #F2D58A;outline-offset:3px}
 /* sæsontema på hele siden (jul 1.–24.12, nytår 25.–31.12) */
-.ss-fall{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:25}
+.ss-fall{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.ss-on main,.ss-on .site-foot{position:relative;z-index:1}
 .ss-on .brand{position:relative}
 .ss-on .lg-stage{position:relative}
 .ss-deco{position:absolute;pointer-events:none;z-index:2}
@@ -978,4 +979,5 @@ body.is-login{background:var(--ink)}
 @media (max-width:760px){.ss-jul .ss-brand{width:40px;left:-8px;top:-6px}.ss-nytaar .ss-brand{left:38px;top:-4px}}
 .jul-ny .jul-title em{color:#F2D58A}
 .ss-o{position:relative;display:inline-block}
-.ss-jul .ss-ohat{left:-.08em;top:-.2em;width:.64em;height:auto;rotate:-14deg}
+.ss-jul .ss-ohat{height:auto}
+.ss-bl{display:inline-block;width:0;height:0;vertical-align:baseline}

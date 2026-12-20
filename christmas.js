@@ -1,6 +1,5 @@
 /* De Blå Mænd — sæsontema i december (efter telefonens dato).
-   1.–24. december: juletema. Sne på alle sider, nissehue på O'et i "Onsdagstræning"
-                     og på login-logoet, og en
+   1.–24. december: juletema. Sne på alle sider, nissehue på O'et i "Onsdagstræning" og en
                      "Glædelig Jul"-hilsen med sne, når man åbner siden.
    25.–31. december: nytårstema. Guldkonfetti på alle sider, guldstjerne på logoet
                      og en "Godt Nytår"-hilsen med fyrværkeri.
@@ -29,13 +28,32 @@
   const deco = JUL ? HAT : STAR;
 
   // ---------- tema på hele siden ----------
+  // Nissehuen måles ind på selve O'ets glyf (bredde, midte og top), så kanten
+  // ligger præcis på bogstavet uanset skærmstørrelse.
+  const cvM = document.createElement('canvas').getContext('2d');
+  const fitHat = o => {
+    if (!o.querySelector('.ss-ohat')) o.insertAdjacentHTML('beforeend', '<i class="ss-bl"></i>' + HAT('ss-deco ss-ohat'));
+    const h = o.querySelector('.ss-ohat'), bl = o.querySelector('.ss-bl'), cs = getComputedStyle(o);
+    cvM.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const mt = cvM.measureText('O');
+    const gl = -mt.actualBoundingBoxLeft, gr = mt.actualBoundingBoxRight, asc = mt.actualBoundingBoxAscent;
+    const base = bl.offsetTop, top = base - asc, gw = gr - gl, cxO = (gl + gr) / 2;
+    // Hue: kant x 3–57 (midte 30), kantens underside y 50, viewBox 64 x 52.
+    const sc = gw * 1.02 / 54;
+    h.style.width = 64 * sc + 'px';
+    h.style.left = cxO - 30 * sc + 'px';
+    h.style.top = top + asc * .2 - 50 * sc + 'px';
+    // Plads over overskriften, så huen ikke rammer linjen over den.
+    const ttl = o.closest('h1'), hatTop = top + asc * .2 - 50 * sc;
+    if (ttl) ttl.style.paddingTop = Math.max(0, -hatTop - 6) + 'px';
+  };
   const dress = () => {
     // Jul: nissehuen sidder på det store O i "Onsdagstræning". Nytår: stjerne på logoet.
-    if (JUL) document.querySelectorAll('.ss-o').forEach(o => { if (!o.querySelector('.ss-deco')) o.insertAdjacentHTML('beforeend', HAT('ss-deco ss-ohat')); });
+    if (JUL) document.querySelectorAll('.ss-o').forEach(fitHat);
     const br = document.querySelector('.brand');
     if (!JUL && br && !br.querySelector('.ss-deco')) br.insertAdjacentHTML('afterbegin', deco('ss-deco ss-brand'));
-    // Det store logo på login-siden
-    document.querySelectorAll('.lg-emblem').forEach(img => {
+    // Nytår: lille guldstjerne på det store logo på login-siden. (Jul: ingen hue der.)
+    if (!JUL) document.querySelectorAll('.lg-emblem').forEach(img => {
       const st = img.parentElement;
       if (!st) return;
       let h = st.querySelector(':scope > .ss-emb');
@@ -43,10 +61,19 @@
       if (!h) { st.insertAdjacentHTML('beforeend', deco('ss-deco ss-emb')); h = st.querySelector(':scope > .ss-emb'); }
       const w = img.offsetWidth;
       h.style.display = '';
-      h.style.width = Math.round(w * (JUL ? .22 : .1)) + 'px';
-      h.style.left = Math.round(img.offsetLeft + w * (JUL ? .06 : .84)) + 'px';
-      h.style.top = Math.round(img.offsetTop + w * (JUL ? .03 : .06)) + 'px';
+      h.style.width = Math.round(w * .1) + 'px';
+      h.style.left = Math.round(img.offsetLeft + w * .84) + 'px';
+      h.style.top = Math.round(img.offsetTop + w * .06) + 'px';
     });
+    // Sne/konfetti ligger bag indholdet. På login-siden kun over den mørke flade.
+    const fall = document.querySelector('.ss-fall'), stage = document.querySelector('.lg-stage');
+    if (fall) {
+      if (document.body.classList.contains('is-login') && stage) {
+        const r = stage.getBoundingClientRect();
+        fall.style.zIndex = 25;
+        fall.style.clipPath = `inset(${Math.max(0, r.top)}px ${Math.max(0, innerWidth - r.right)}px ${Math.max(0, innerHeight - r.bottom)}px ${Math.max(0, r.left)}px)`;
+      } else { fall.style.zIndex = ''; fall.style.clipPath = ''; }
+    }
   };
   let busy = false;
   const dressSoon = () => { if (busy) return; busy = true; requestAnimationFrame(() => { busy = false; dress(); }); };
@@ -55,7 +82,9 @@
     dress();
     new MutationObserver(dressSoon).observe(document.getElementById('app') || document.body, {childList: true, subtree: true});
     addEventListener('resize', dressSoon);
+    addEventListener('scroll', dressSoon, {passive: true});
     addEventListener('load', dressSoon);
+    if (document.fonts) document.fonts.ready.then(dressSoon);
     document.addEventListener('load', e => { if (e.target.classList && e.target.classList.contains('lg-emblem')) dressSoon(); }, true);
     if (reduce) return;
     // Sne (jul) eller guldkonfetti (nytår), let og i baggrunden.
@@ -87,7 +116,7 @@
       }
       requestAnimationFrame(draw);
     };
-    size(); addEventListener('resize', size); requestAnimationFrame(draw);
+    size(); addEventListener('resize', size); requestAnimationFrame(draw); dress();
   };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', theme); else theme();
 
