@@ -945,3 +945,22 @@ body.is-login{background:var(--ink)}
 .mono-xl.av{width:72px;height:72px}
 .av-note{margin:24px 0 0;padding:14px 18px;border-radius:16px;background:#FFF8EE;border:1px solid #F2C58A;color:#7A4A0E;font-size:15px;line-height:1.45}
 .av-note b{color:#5C360A}
+
+/* ---------- julehilsen (christmas.js, 1.–24. december) ---------- */
+.jul{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px);background:radial-gradient(90% 70% at 50% 42%,#123059 0,#0C1E36 48%,var(--ink) 100%);color:#fff;opacity:0;transition:opacity .6s var(--ease);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.jul.jul-fjer{background:radial-gradient(90% 70% at 50% 42%,#11573F 0,#0B3A2C 52%,#06241B 100%)}
+.jul.in{opacity:1}.jul.out{opacity:0;pointer-events:none}
+.jul-snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.jul-card{position:relative;text-align:center;max-width:560px;transform:translateY(14px);transition:transform .9s var(--ease)}
+.jul.in .jul-card{transform:none}
+.jul-star{width:34px;height:34px;margin:0 auto 22px;fill:#F2D58A;filter:drop-shadow(0 0 14px rgba(242,213,138,.7));animation:julTw 3.2s ease-in-out infinite}
+@keyframes julTw{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.75;transform:scale(.9)}}
+.jul-eyebrow{margin:0 0 14px;font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:#AEB5C6}
+.jul-fjer .jul-eyebrow{color:#A9CDBE}
+.jul-title{margin:0;font-weight:600;font-size:clamp(56px,13vw,128px);line-height:.92;letter-spacing:-.045em}
+.jul-title em{display:block;font-family:var(--serif);font-weight:400;font-style:italic;letter-spacing:-.01em;font-size:1.12em;color:#F2D58A}
+.jul-sub{margin:34px auto 0;max-width:28em;font-size:clamp(16px,1.8vw,19px);line-height:1.5;color:#D5DAE6}
+.jul-fjer .jul-sub{color:#D3E6DD}
+.jul-go{margin-top:30px;font:500 15px/1 var(--sans);color:var(--ink);background:#fff;border:0;border-radius:var(--pill);padding:14px 22px;cursor:pointer;box-shadow:0 8px 24px -10px rgba(0,0,0,.6)}
+.jul-go:hover{background:#F2D58A}
+.jul-go:focus-visible{outline:2px solid #F2D58A;outline-offset:3px}
