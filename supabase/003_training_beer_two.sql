@@ -1,4 +1,4 @@
--- To øl-ansvarlige fra 8 tilmeldte. Køres FØR training.js med to øl-ansvarlige lægges på main.
+-- To øl-ansvarlige fra 8 tilmeldte. Kørt 25. dec 2026.
 alter table public.padel_training_days add column if not exists beer_by2 integer references public.padel_players(id);
 
 do $m$
@@ -10,8 +10,8 @@ begin
   execute upd;
 end $m$;
 
-drop function public.padel_training_beer(uuid, date, boolean);
-create function public.padel_training_beer(p_token uuid, p_day date, p_take boolean, p_player_id integer default null)
+-- Den gamle padel_training_beer bliver stående, så åbne sider med gammel kode stadig virker.
+create function public.padel_training_beer_set(p_token uuid, p_day date, p_take boolean, p_player_id integer default null)
  returns void language plpgsql security definer set search_path to 'public'
 as $function$
 declare me public.padel_players; b1 integer; b2 integer; n integer; target integer; who text;
@@ -34,16 +34,16 @@ begin
       return;
     end if;
     select string_agg(split_part(name, ' ', 1), ' og ' order by (id = b1) desc) into who from padel_players where id in (b1, b2);
-    raise exception '% tager allerede øl med', who;
+    raise exception '% har allerede øl med', who;
   else
-    target := coalesce(p_player_id, case when me.id = b2 then b2 when me.is_admin and me.id is distinct from b1 then b1 else me.id end);
-    if target is distinct from me.id and not me.is_admin then raise exception 'Det er ikke dig der har øllen'; end if;
-    if target is null or (target is distinct from b1 and target is distinct from b2) then raise exception 'Det er ikke dig der har øllen'; end if;
+    target := coalesce(p_player_id, me.id);
+    if target <> me.id and not me.is_admin then raise exception 'Det er ikke dig der har øllen'; end if;
+    if target is distinct from b1 and target is distinct from b2 then raise exception 'Spilleren har ikke øllen'; end if;
     -- Giver den første fra sig, rykker nummer to op.
     if target = b1 then update padel_training_days set beer_by = b2, beer_by2 = null, updated_at = now() where day = p_day;
     else update padel_training_days set beer_by2 = null, updated_at = now() where day = p_day; end if;
   end if;
 end $function$;
-revoke all on function public.padel_training_beer(uuid, date, boolean, integer) from public, authenticated, service_role;
-grant execute on function public.padel_training_beer(uuid, date, boolean, integer) to anon;
+revoke all on function public.padel_training_beer_set(uuid, date, boolean, integer) from public, authenticated, service_role;
+grant execute on function public.padel_training_beer_set(uuid, date, boolean, integer) to anon;
 notify pgrst, 'reload schema';

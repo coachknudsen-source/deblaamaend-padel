@@ -628,7 +628,7 @@ async function handle(el) {
   else if (a === 't-beer') {
     const day = el.dataset.day, take = !!el.dataset.take, pid = take ? D0.me.id : +el.dataset.p;
     const src = document.querySelector(`[data-beer="${day}:${take ? 0 : pid}"]`), from = src && src.getBoundingClientRect();
-    await P.act('padel_training_beer', {p_day: day, p_take: take, p_player_id: take ? null : pid}, take ? 'Du har øl med. Skål!' : 'Øllen er ledig igen',
+    await P.act('padel_training_beer_set', {p_day: day, p_take: take, p_player_id: take ? null : pid}, take ? 'Du har øl med. Skål!' : 'Øllen er ledig igen',
       d => { let r = d.tdays.find(x => x.day === day); if (!r) { r = {day}; d.tdays.push(r); }
         const ids = beerIds(r).filter(id => id !== pid); if (take) ids.push(pid);
         r.beer = ids[0] || null; r.beer2 = ids[1] || null;
