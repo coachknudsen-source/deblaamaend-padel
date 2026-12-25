@@ -312,18 +312,28 @@ function bookingBox(day, td, yes, bk) {
     </div>${pay}
   </div>`;
 }
-const BEER = '<svg class="beer-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h10v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z" fill="#F2B233"/><path d="M16 10h1.5a2 2 0 0 1 2 2v2.6a2 2 0 0 1-2 2H16" fill="none" stroke="#E0A526" stroke-width="1.8"/><path d="M9.2 12v6M12.8 12v6" stroke="#fff" stroke-opacity=".45" stroke-width="1.3" stroke-linecap="round"/><path d="M5.4 8.4c-.3-2 1.3-3.4 3.1-3 .6-1.4 2.4-2 3.7-1.1 1.3-.9 3.2-.3 3.7 1.2 1.5 0 2.4 1.4 1.9 2.9z" fill="#fff" stroke="#DCD6C8" stroke-width=".8"/></svg>';
+// Dåseøl
+const BEER = '<svg class="beer-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.6 3.2h8.8l1.4 2.5v12.6l-1.4 2.5H7.6l-1.4-2.5V5.7z" fill="#F2B233"/><path d="M7.6 3.2h8.8l1.4 2.5H6.2zM6.2 18.3h11.6l-1.4 2.5H7.6z" fill="#B9C0CB"/><path d="M7.4 3.2h9.2" stroke="#8C95A4" stroke-width="1.3" stroke-linecap="round"/><path d="M10.6 2.2h2.8" stroke="#8C95A4" stroke-width="1.3" stroke-linecap="round"/><path d="M6.2 9.3h11.6v5.4H6.2z" fill="#fff"/><path d="M6.2 9.3h11.6M6.2 14.7h11.6" stroke="#D9951C" stroke-width=".8"/><circle cx="12" cy="12" r="1.6" fill="#D9951C"/><path d="M8.2 6.6v11" stroke="#fff" stroke-opacity=".6" stroke-width="1.1" stroke-linecap="round"/></svg>';
+const BEER_TWO = 8; // fra så mange tilmeldte skal to tage øl med
+const beerIds = td => [td.beer, td.beer2].filter(Boolean);
+const beerIcon = (day, id, title) => `<span class="beer-icon" data-beer="${day}:${id}"${title ? ` title="${title}"` : ''}>${BEER}</span>`;
 function beerRow(day, td, yes, me) {
   if (!C.pay || day < todayIso() || calDays().filter(x => x >= todayIso()).indexOf(day) > 1) return ''; // kun de to næste træninger
-  const by = td.beer, mineB = by === me.id, inList = by && yes.some(x => x.player_id === by);
-  if (!by) return `<div class="beer-row"><button type="button" class="beer-take" data-act="t-beer" data-day="${day}" data-take="1"><span class="beer-icon" data-beer="${day}">${BEER}</span><span>Hvem tager øl med?</span><b>Jeg gør</b></button></div>`;
-  const nm = mineB ? 'Du' : esc(first(pl(by).name));
-  return `<div class="beer-row held">${inList ? '' : `<span class="beer-icon" data-beer="${day}">${BEER}</span>`}<span class="beer-txt">${nm} tager øl med${mineB ? '' : '.'}</span>${mineB || P.isAdmin() ? `<button type="button" class="linkbtn small" data-act="t-beer" data-day="${day}" data-take="">${mineB ? 'Giv fra mig' : 'Fjern'}</button>` : ''}</div>`;
+  const ids = beerIds(td), mineB = ids.includes(me.id), two = yes.length >= BEER_TWO;
+  const nm = id => id === me.id ? 'du' : esc(first(pl(id).name));
+  const take = txt => `<div class="beer-row"><button type="button" class="beer-take" data-act="t-beer" data-day="${day}" data-take="1">${beerIcon(day, 0)}<span>${txt}</span><b>Jeg har</b></button></div>`;
+  if (!ids.length) return take(two ? 'Hvilke to har øl med?' : 'Hvem har øl med?');
+  const missing = two && ids.length === 1;
+  const names = [...ids].sort((a, b) => (b === me.id) - (a === me.id)).map(nm).join(' og ');
+  const drop = ids.filter(id => id === me.id || P.isAdmin()).map(id => `<button type="button" class="linkbtn small" data-act="t-beer" data-day="${day}" data-take="" data-p="${id}">${id === me.id ? 'Giv fra mig' : ids.length > 1 ? `Fjern ${nm(id)}` : 'Fjern'}</button>`).join('');
+  const held = `<div class="beer-row held">${ids.filter(id => !yes.some(x => x.player_id === id)).map(id => beerIcon(day, id)).join('')}<span class="beer-txt">${names[0].toUpperCase() + names.slice(1)} har øl med${missing && mineB ? '. Der mangler en mere' : ''}.</span>${drop}</div>`;
+  if (!missing || mineB) return held;
+  return (P.isAdmin() || !yes.some(x => x.player_id === ids[0]) ? held : '') + take(`Hvem har øl med sammen med ${nm(ids[0])}?`);
 }
 // Flyt øllen med en lille bue fra knappen hen til spillerens navn (eller tilbage).
-function flyBeer(day, from) {
+function flyBeer(day, id, from) {
   if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const to = document.querySelector(`[data-beer="${day}"]`); if (!to) return;
+  const to = document.querySelector(`[data-beer="${day}:${id}"]`); if (!to) return;
   const a = from, b = to.getBoundingClientRect(); if (!b.width) return;
   const ghost = document.createElement('span'); ghost.className = 'beer-ghost'; ghost.innerHTML = BEER;
   Object.assign(ghost.style, {left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px'});
@@ -355,7 +365,7 @@ function calRow(day, compact) {
       ${td.extra ? `<div class="cd-extra"><span class="tag">Ekstra træning</span><span>${fmtDay(day)}${td.time ? ` · kl. ${esc(td.time)}` : ''}${td.created_by ? ` · oprettet af ${esc(pl(td.created_by).name)}` : ''}</span>${td.created_by === me.id || P.isAdmin() ? `<button class="link small danger-link" data-act="t-canceltr" data-day="${day}">Aflys</button>` : ''}</div>` : ''}
       <div class="cd-top"><div class="cd-counts num"><span class="c-yes"><b>${yes.length}</b> tilmeldt</span><span class="c-no"><b>${no.length}</b> afbud</span><span class="c-none"><b>${missing.length}</b> mangler svar</span></div>
         <div class="rsvp" role="group" aria-label="Din tilmelding ${fmtDay(day)}">${signBtn(day, 'ja', mine)}${signBtn(day, 'nej', mine)}</div></div>
-      ${yes.length ? `<ol class="order">${yes.map((x, i) => `<li class="${x.player_id === me.id ? 'me' : ''}${td.beer === x.player_id ? ' has-beer' : ''}"><span class="n num">${i + 1}</span>${P.hasAv(pl(x.player_id)) ? `<span class="o-av">${P.avImg(pl(x.player_id))}</span>` : ''}${esc(pl(x.player_id).name)}${td.beer === x.player_id && C.pay ? `<span class="beer-icon" data-beer="${day}" title="Tager øl med">${BEER}</span>` : ''}${pl(x.player_id).guest ? ' <em>gæst</em>' : ''}${(P.isAdmin() || pl(x.player_id).guest) && x.player_id !== me.id ? `<button class="x" data-act="t-sign-other" data-day="${day}" data-p="${x.player_id}" data-s="" aria-label="Fjern ${esc(pl(x.player_id).name)}">×</button>` : ''}</li>`).join('')}</ol>` : ''}
+      ${yes.length ? `<ol class="order">${yes.map((x, i) => `<li class="${x.player_id === me.id ? 'me' : ''}${C.pay && beerIds(td).includes(x.player_id) ? ' has-beer' : ''}"><span class="n num">${i + 1}</span>${P.hasAv(pl(x.player_id)) ? `<span class="o-av">${P.avImg(pl(x.player_id))}</span>` : ''}${esc(pl(x.player_id).name)}${C.pay && beerIds(td).includes(x.player_id) ? beerIcon(day, x.player_id, 'Har øl med') : ''}${pl(x.player_id).guest ? ' <em>gæst</em>' : ''}${(P.isAdmin() || pl(x.player_id).guest) && x.player_id !== me.id ? `<button class="x" data-act="t-sign-other" data-day="${day}" data-p="${x.player_id}" data-s="" aria-label="Fjern ${esc(pl(x.player_id).name)}">×</button>` : ''}</li>`).join('')}</ol>` : ''}
       ${beerRow(day, td, yes, me)}
       ${no.length ? `<div class="absent small mute">Afbud: ${no.map(x => esc(pl(x.player_id).name)).join(', ')}</div>` : ''}
       <div class="cd-tools">
@@ -616,10 +626,13 @@ async function handle(el) {
       d => { let r = d.tdays.find(x => x.day === day); if (!r) { r = {day}; d.tdays.push(r); } r[c] = on; }).catch(() => {}); }
   else if (a === 't-open') { S.open[el.dataset.day] = 1; P.render(true); }
   else if (a === 't-beer') {
-    const day = el.dataset.day, take = !!el.dataset.take, src = document.querySelector(`[data-beer="${day}"]`), from = src && src.getBoundingClientRect();
-    let flown = false;
-    await P.act('padel_training_beer', {p_day: day, p_take: take}, take ? 'Du tager øl med. Skål!' : 'Øllen er ledig igen',
-      d => { let r = d.tdays.find(x => x.day === day); if (!r) { r = {day}; d.tdays.push(r); } r.beer = take ? d.me.id : null; flown = true; requestAnimationFrame(() => flyBeer(day, from)); }).catch(() => {});
+    const day = el.dataset.day, take = !!el.dataset.take, pid = take ? D0.me.id : +el.dataset.p;
+    const src = document.querySelector(`[data-beer="${day}:${take ? 0 : pid}"]`), from = src && src.getBoundingClientRect();
+    await P.act('padel_training_beer', {p_day: day, p_take: take, p_player_id: take ? null : pid}, take ? 'Du har øl med. Skål!' : 'Øllen er ledig igen',
+      d => { let r = d.tdays.find(x => x.day === day); if (!r) { r = {day}; d.tdays.push(r); }
+        const ids = beerIds(r).filter(id => id !== pid); if (take) ids.push(pid);
+        r.beer = ids[0] || null; r.beer2 = ids[1] || null;
+        requestAnimationFrame(() => flyBeer(day, take ? pid : 0, from)); }).catch(() => {});
   }
   else if (a === 't-addtr') {
     const day = ($('#at-day') || {}).value, time = ($('#at-time') || {}).value || '';
