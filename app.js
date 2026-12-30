@@ -183,11 +183,10 @@ const isPast = m => daysTo(m.date) < 0;
 const upcoming = () => D.matches.filter(m => !isPast(m));
 const tally = mid => { const ids = new Set(active().map(p => p.id)), s = signups(mid).filter(x => ids.has(x.player_id)), c = k => s.filter(x => x.status === k).length;
   return {ja:c('ja'), maaske:c('maaske'), nej:c('nej'), none: Math.max(0, ids.size - s.length)}; };
-/* Indskrevne spillere: plads 1-9 på holdlisten (list_no sendes kun til admin). */
-const LIST_MAX = 9;
+/* Indskrevne spillere: én plads til hver aktiv padelspiller (list_no sendes kun til admin). */
 const listNo = p => (p && p.list_no) || 0;
 const byList = (a, b) => (listNo(a) || 99) - (listNo(b) || 99);
-const listed = () => { const L = Array(LIST_MAX).fill(null); active().forEach(p => { const n = listNo(p); if (n >= 1 && n <= LIST_MAX) L[n - 1] = p; }); return L; };
+const listed = () => { const ps = active(), L = Array(Math.max(ps.length, ...ps.map(listNo))).fill(null); ps.forEach(p => { if (listNo(p)) L[listNo(p) - 1] = p; }); return L; };
 const inLineup = (m, pid) => m.published && lineup(m.id).some(l => l.player_id === pid);
 function gamesOf(m, pid) {
   if (!m.published) return [];
