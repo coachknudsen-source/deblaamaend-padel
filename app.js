@@ -202,9 +202,12 @@ function gamesOf(m, pid) {
 // holdtegning (assets/fig/<avatar>.webp) og vises i samme målestok. [bredde, højde, kroppens venstre og højre kant],
 // i tegningens pixels. Rækkefølgen er som på tegningen.
 const FIG = [['2',316,868,2,313],['1',351,864,2,348],['4',344,835,2,341],['5',307,861,2,304],['6',412,846,2,409],['3',296,341,2,293],['7',266,1252,2,263],['8',282,913,2,279],['9',371,803,2,368],['10',335,864,2,332]];
-const gallery = () => { const ps = active(), ix = p => { const i = FIG.findIndex(f => f[0] === avOf(p)); return i < 0 ? 99 : i; };
-  return `<section class="gal" aria-label="Spillerne"><ul>${[...ps].sort((a, b) => ix(a) - ix(b)).map(p => { const f = FIG[ix(p)];
-    return `<li>${f ? `<span class="gal-fig" style="--w:${f[1]};--h:${f[2]};--l:${f[3]};--b:${f[4] - f[3]}"><img src="assets/fig/${f[0]}.webp?v=5" alt="" width="${f[1]}" height="${f[2]}"></span>` : `<span class="gal-fig gal-round">${mono(p, 'mono-xl')}</span>`}<span class="gal-name">${esc(p.name)}</span></li>`; }).join('')}</ul></section>`; };
+// figur(p): spilleren i fuld figur, ellers det runde billede (gæster). Bruges i galleriet og på turneringens baner.
+const figOf = p => FIG.find(f => f[0] === avOf(p));
+const figur = p => { const f = figOf(p);
+  return f ? `<span class="gal-fig" style="--w:${f[1]};--h:${f[2]};--l:${f[3]};--b:${f[4] - f[3]}"><img src="assets/fig/${f[0]}.webp?v=5" alt="" width="${f[1]}" height="${f[2]}"></span>` : `<span class="gal-fig gal-round">${mono(p, 'mono-xl')}</span>`; };
+const gallery = () => { const ps = active(), ix = p => { const f = figOf(p); return f ? FIG.indexOf(f) : 99; };
+  return `<section class="gal" aria-label="Spillerne"><ul>${[...ps].sort((a, b) => ix(a) - ix(b)).map(p => `<li>${figur(p)}<span class="gal-name">${esc(p.name)}</span></li>`).join('')}</ul></section>`; };
 
 const rsvp = (m, size='') => { const s = mine(m.id);
   return `<div class="rsvp ${size}" role="group" aria-label="Din tilmelding til ${esc(m.opponent)}">${['ja','maaske','nej'].map(k =>
@@ -849,7 +852,7 @@ document.addEventListener('input', e => {
 
 window.PADEL = {setData, notify, pushState, isIOS, isStandalone, 
   get D() { return D; }, get token() { return token; },
-  rpc, act, load, render, toast, esc, mono, avImg, gallery, avNotice, hasAv: p => !!avOf(p), person, plural, courtArt,
+  rpc, act, load, render, toast, esc, mono, avImg, gallery, figur, avNotice, hasAv: p => !!avOf(p), person, plural, courtArt,
   dt, today, daysTo, relDay, longDate, MON, MONL, WD, WDL, TONES, ini, isAdmin, pl, active
 };
 idleCheck();

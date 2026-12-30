@@ -492,7 +492,7 @@ function vSetup() {
 /* ---------------- view: play ---------------- */
 function racket(st, id) {
   const name = nameOf(st, id), out = st.out && st.out[id] !== undefined;
-  return `<button type="button" class="pt ${S.sel === id ? 'sel' : ''} ${out ? 'out' : ''}" data-act="t-racket" data-p="${id}" aria-label="${esc(name)}${out ? ' (ude)' : ''}"><span class="pt-mono">${esc(P.ini(name))}</span><span class="pt-name">${esc(first(name))}</span></button>`;
+  return `<button type="button" class="pt ${S.sel === id ? 'sel' : ''} ${out ? 'out' : ''}" data-act="t-racket" data-p="${id}" aria-label="${esc(name)}${out ? ' (ude)' : ''}">${P.figur({...pl(id), name})}<span class="pt-name">${esc(first(name))}</span></button>`;
 }
 function vPlay(t) {
   const st = t.state, r = st.rounds[st.cur], last = st.cur === st.rounds.length - 1, all4 = r.m.every(m => m.res);
