@@ -183,6 +183,11 @@ const isPast = m => daysTo(m.date) < 0;
 const upcoming = () => D.matches.filter(m => !isPast(m));
 const tally = mid => { const ids = new Set(active().map(p => p.id)), s = signups(mid).filter(x => ids.has(x.player_id)), c = k => s.filter(x => x.status === k).length;
   return {ja:c('ja'), maaske:c('maaske'), nej:c('nej'), none: Math.max(0, ids.size - s.length)}; };
+/* Indskrevne spillere: plads 1-9 på holdlisten (list_no sendes kun til admin). */
+const LIST_MAX = 9;
+const listNo = p => (p && p.list_no) || 0;
+const byList = (a, b) => (listNo(a) || 99) - (listNo(b) || 99);
+const listed = () => { const L = Array(LIST_MAX).fill(null); active().forEach(p => { const n = listNo(p); if (n >= 1 && n <= LIST_MAX) L[n - 1] = p; }); return L; };
 const inLineup = (m, pid) => m.published && lineup(m.id).some(l => l.player_id === pid);
 function gamesOf(m, pid) {
   if (!m.published) return [];
@@ -300,8 +305,30 @@ function vKampe() {
       <div class="section-head"><h2 class="h2">Kommende kampe</h2>${canMatches() ? '<a class="btn btn-blue btn-sm" href="#/admin/ny">Opret kamp</a>' : ''}</div>
       ${up.length ? `<ol class="fixtures">${up.map(fixture).join('')}</ol>` : `<div class="empty"><span class="serif">Intet på programmet endnu</span>${canMatches() ? '<a class="btn btn-primary" style="margin-top:16px" href="#/admin/ny">Opret første kamp</a>' : 'Kampene dukker op her.'}</div>`}
     </section>
+    ${isAdmin() ? vList() : ''}
     ${past.length ? `<section class="section"><div class="section-head"><h2 class="h2">Spillet</h2><span class="mute small">${plural(past.length,'kamp','kampe')}</span></div><ol class="fixtures">${past.map(fixture).join('')}</ol></section>` : ''}
   </div>`;
+}
+
+function vList() {
+  const L = listed(), ps = active().slice().sort((a, b) => a.name.localeCompare(b.name, 'da')), off = ps.filter(p => !L.includes(p)), n = L.filter(Boolean).length;
+  return `<section class="section en" id="indskrevne">
+    <div class="section-head"><h2 class="h2">Indskrevne spillere</h2><span class="eyebrow">Kun admin</span></div>
+    <div class="en-grid">
+      <div class="en-txt"><p>Forslaget til hold følger listen. Den spiller, der står højest og er med i kampen, spiller altid 1. double i første runde.</p>
+        <p class="small mute">Vælger du en, der allerede står på listen, bytter de to plads.</p>
+        ${off.length ? `<p class="small mute">${n ? 'Ikke på listen' : 'Listen er tom. Vælg mellem'}: ${off.map(p => esc(p.name)).join(', ')}</p>` : ''}</div>
+      <ol class="en-list">${L.map((p, i) => `<li class="${p ? '' : 'free'}"><span class="no num">${i + 1}</span>${p ? mono(p) : '<span class="mono en-free" aria-hidden="true"></span>'}
+        <select data-list="${i}" aria-label="Plads ${i + 1} på listen"><option value="">${p ? 'Fjern fra listen' : 'Vælg spiller'}</option>${ps.map(x => `<option value="${x.id}" ${p && p.id === x.id ? 'selected' : ''}>${esc(x.name)}${listNo(x) && x !== p ? ` (nr. ${listNo(x)})` : ''}</option>`).join('')}</select></li>`).join('')}</ol>
+    </div>
+  </section>`;
+}
+async function saveList(i, pid) {
+  const ids = listed().map(p => p ? p.id : null), from = pid ? ids.indexOf(pid) : -1;
+  if (from >= 0) ids[from] = ids[i]; // allerede på listen: byt plads
+  ids[i] = pid;
+  await act('padel_save_list', {p_ids: ids}, pid ? `${pl(pid).name} er nummer ${i + 1}` : `Plads ${i + 1} er tom`,
+    d => d.players.forEach(p => { p.list_no = ids.indexOf(p.id) + 1 || null; })).catch(() => {});
 }
 
 function vKamp(id) {
@@ -442,13 +469,21 @@ function checkLU(m) {
   const pairsOf = r => [1,2,3].map(d => [LU.slots[`${r}-${d}-1`], LU.slots[`${r}-${d}-2`]]).filter(p => p[0] && p[1]).map(p => Math.min(...p) + ':' + Math.max(...p));
   const r1 = new Set(pairsOf(1));
   pairsOf(2).filter(k => r1.has(k)).forEach(k => { const [x, y] = k.split(':').map(Number); out.push(['bad', `${pl(x).name} og ${pl(y).name} er makkere i begge runder`]); });
+  if (ids.length === 6) {
+    const top = ids.map(pl).filter(listNo).sort(byList)[0], off = ids.map(pl).filter(p => !listNo(p));
+    if (top) out.push([LU.slots['1-1-1'], LU.slots['1-1-2']].includes(top.id)
+      ? ['ok', `${top.name} (nr. ${listNo(top)}) spiller 1. double i runde 1`]
+      : ['bad', `${top.name} står højest på listen (nr. ${listNo(top)}) og skal spille 1. double i runde 1`]);
+    if (off.length) out.push(['warn', 'Ikke på listen over indskrevne spillere: ' + off.map(p => p.name).join(', ')]);
+  }
   const notYes = ids.filter(i => statusOf(m.id, i) !== 'ja');
   if (notYes.length) out.push(['warn', 'Har ikke meldt "kan spille": ' + notYes.map(i => pl(i).name).join(', ')]);
   return {out, valid: !out.some(o => o[0] === 'bad'), cnt, dup};
 }
 /* ---------- opstillingsforslag (kun admin) ----------
-   Styrke = gennemsnitlige point pr. træningsturnering, trukket mod holdets snit
-   når man har spillet få turneringer. Makker-kemi = vundne kampe sammen til træning. */
+   Listen over indskrevne spillere bestemmer, hvem der er med, og hvem der er stærkest.
+   Regel: den højest placerede i kampen spiller ALTID 1. double i runde 1.
+   Træningspoint bruges kun til at sortere spillere uden for listen. Makker-kemi = vundne kampe sammen til træning. */
 const PAIRINGS = (() => { const out = [], rec = (left, acc) => { if (!left.length) { out.push(acc); return; } const [a, ...rest] = left; rest.forEach((b, i) => rec(rest.filter((_, j) => j !== i), acc.concat([[a, b]]))); }; rec([0,1,2,3,4,5], []); return out; })();
 function trainingStats() {
   const done = (D.tournaments || []).filter(t => t.status === 'done');
@@ -466,39 +501,42 @@ function trainingStats() {
 }
 function suggestLineup(m) {
   const S = trainingStats();
-  const by = st => active().filter(p => statusOf(m.id, p.id) === st).sort((a, b) => S.rating(b.id) - S.rating(a.id));
+  const by = st => active().filter(p => statusOf(m.id, p.id) === st).sort((a, b) => byList(a, b) || S.rating(b.id) - S.rating(a.id));
   const yes = by('ja'), maybe = by('maaske');
   const pool = yes.concat(yes.length < 6 ? maybe.slice(0, 6 - yes.length) : []);
   if (pool.length < 6) return {S, short: 6 - pool.length, yes, maybe};
-  const six = pool.slice(0, 6), out = pool.slice(6);
-  const R = six.map(p => S.rating(p.id)), top = Math.max(...R, 1);
+  // Sortér igen, så en "måske"-spiller højt på listen også tæller som den øverste.
+  const six = pool.slice(0, 6).sort((a, b) => byList(a, b) || S.rating(b.id) - S.rating(a.id)), out = pool.slice(6);
+  const R = six.map((p, i) => 6 - i), top = 6;
   const pv = ([i, j]) => (R[i] + R[j]) / top + 1.5 * S.chem(six[i].id, six[j].id);
   // To makkerdelinger uden et eneste fælles par. Mest kemi vinder; ved lige stand
   // balancerede par og de stærkeste par øverst.
-  const ordered = pg => pg.slice().sort((a, b) => pv(b) - pv(a));
-  const score = pg => { const o = ordered(pg), vals = o.map(pv);
+  const lead = listNo(six[0]) > 0;
+  const ordered = (pg, first) => pg.slice().sort((a, b) => (first && lead ? b.includes(0) - a.includes(0) : 0) || pv(b) - pv(a));
+  const score = (pg, first) => { const o = ordered(pg, first), vals = o.map(pv);
     return o.reduce((s, p) => s + 1.5 * S.chem(six[p[0]].id, six[p[1]].id), 0) - 0.05 * (Math.max(...vals) - Math.min(...vals)) + o.reduce((s, p, d) => s + pv(p) * (3 - d) * 0.001, 0); };
   const pk = p => Math.min(...p) + ':' + Math.max(...p);
   let best = null;
-  PAIRINGS.forEach(a => { const ka = new Set(a.map(pk)), sa = score(a);
+  PAIRINGS.forEach(a => { const ka = new Set(a.map(pk)), sa = score(a, true);
     PAIRINGS.forEach(b => { if (b.some(p => ka.has(pk(p)))) return; const sc = sa + score(b);
       if (!best || sc > best.sc + 1e-9) best = {sc, a, b}; }); });
-  const toPairs = pg => ordered(pg).map(([i, j]) => R[i] >= R[j] ? [six[i], six[j]] : [six[j], six[i]]);
-  const rounds = [toPairs(best.a), toPairs(best.b)];
+  const toPairs = (pg, first) => ordered(pg, first).map(([i, j]) => R[i] >= R[j] ? [six[i], six[j]] : [six[j], six[i]]);
+  const rounds = [toPairs(best.a, true), toPairs(best.b)];
   return {S, six, out, rounds, pairs: rounds[0], maybeUsed: six.filter(p => statusOf(m.id, p.id) === 'maaske')};
 }
 function vSuggest(m) {
   const sg = suggestLineup(m), S = sg.S, f1 = x => x.toLocaleString('da-DK', {maximumFractionDigits: 1, minimumFractionDigits: 1});
-  const why = p => { const a = S.agg[p.id]; return a ? `${f1(a.pts / a.n)} p i snit · ${a.n} ${a.n === 1 ? 'træning' : 'træninger'}` : 'Ingen træningsresultater endnu'; };
+  const nL = listed().filter(Boolean).length;
+  const why = p => { const a = S.agg[p.id]; return (listNo(p) ? `Nr. ${listNo(p)} på listen · ` : nL ? 'Ikke på listen · ' : '') + (a ? `${f1(a.pts / a.n)} p i snit · ${a.n} ${a.n === 1 ? 'træning' : 'træninger'}` : 'Ingen træningsresultater endnu'); };
   const head = `<div class="section-head"><h2 class="h2">Forslag til hold</h2><span class="eyebrow">Kun synligt for admin</span></div>`;
   if (sg.short) return `<section class="section suggest">${head}<p class="mute">Der mangler ${sg.short} ${sg.short === 1 ? 'spiller' : 'spillere'}, der har meldt "kan spille" eller "måske", før jeg kan lave et forslag.</p></section>`;
   const prs = r => sg.rounds[r].map((pr, d) => { const rec = S.pairRec(pr[0].id, pr[1].id);
     return `<li><span class="no">${d + 1}.</span><div class="grow"><b>${esc(pr[0].name)} &amp; ${esc(pr[1].name)}</b><span>${rec ? `Sammen til træning: ${rec.w} vundet, ${rec.d} uafgjort, ${rec.g - rec.w - rec.d} tabt` : 'Har ikke spillet sammen til træning'}</span></div></li>`; }).join('');
   return `<section class="section suggest">${head}
-    <p class="mute small" style="max-width:60ch">Bygget på ranglisten fra ${S.n} ${S.n === 1 ? 'træning' : 'træninger'} og hvem der har tilmeldt sig. De 6 stærkeste tilmeldte er valgt, og makkerne er sat efter, hvem der har vundet mest sammen. Bedste par spiller 1. double. Ingen spiller med samme makker i begge runder.</p>
+    <p class="mute small" style="max-width:60ch">${nL ? `De 6 tilmeldte, der står højest på listen, er valgt. ${listNo(sg.six[0]) ? `${esc(sg.six[0].name)} står øverst af dem og spiller derfor 1. double i runde 1. ` : ''}` : 'Listen over indskrevne spillere er tom, så de 6 er valgt efter træningsform. '}Makkerne er sat efter, hvem der har vundet mest sammen til træning. Ingen spiller med samme makker i begge runder. <a class="link" href="#/kampe/liste">${nL ? 'Ret listen' : 'Udfyld listen'}</a></p>
     <div class="suggest-grid">
       <div>${[0,1].map(r => `<div class="eyebrow" style="margin:${r ? 24 : 0}px 0 8px">Runde ${r + 1}</div><ol class="list sg-pairs">${prs(r)}</ol>`).join('')}</div>
-      <div><div class="eyebrow" style="margin-bottom:8px">Tilmeldte efter træningsform</div><ol class="list sg-rank">${sg.six.concat(sg.out).map((p, i) => `<li class="${i >= 6 ? 'off' : ''}"><span class="no">${i + 1}</span><div class="grow" style="display:flex;align-items:center;gap:12px">${mono(p)}<div><b>${esc(p.name)}${statusOf(m.id, p.id) === 'maaske' ? ' <em class="mute">(måske)</em>' : ''}</b><span>${why(p)}</span></div></div>${i >= 6 ? '<span class="small mute">Reserve</span>' : ''}</li>`).join('')}</ol></div>
+      <div><div class="eyebrow" style="margin-bottom:8px">${nL ? 'Tilmeldte efter listen' : 'Tilmeldte efter træningsform'}</div><ol class="list sg-rank">${sg.six.concat(sg.out).map((p, i) => `<li class="${i >= 6 ? 'off' : ''}"><span class="no">${i + 1}</span><div class="grow" style="display:flex;align-items:center;gap:12px">${mono(p)}<div><b>${esc(p.name)}${statusOf(m.id, p.id) === 'maaske' ? ' <em class="mute">(måske)</em>' : ''}</b><span>${why(p)}</span></div></div>${i >= 6 ? '<span class="small mute">Reserve</span>' : ''}</li>`).join('')}</ol></div>
     </div>
     <div class="actions" style="margin-top:24px"><button class="btn btn-primary btn-lg" data-act="lu-suggest">Brug forslaget <span class="arrow">↓</span></button><span class="small mute" style="align-self:center">Du kan rette bagefter, før du gemmer.</span></div>
   </section>`;
@@ -509,19 +547,19 @@ function vLineup(id) {
   if (!m) return notFound();
   if (!LU || LU.mid !== id) initLU(m);
   const rank = {ja:0, maaske:1, '':2, nej:3}, mark = {ja:'✓ ', maaske:'? ', nej:'✕ ', '':''};
-  const ps = active().slice().sort((a,b) => rank[statusOf(id,a.id)] - rank[statusOf(id,b.id)] || a.name.localeCompare(b.name, 'da'));
+  const ps = active().slice().sort((a,b) => rank[statusOf(id,a.id)] - rank[statusOf(id,b.id)] || byList(a, b) || a.name.localeCompare(b.name, 'da'));
   const {out, valid, cnt, dup} = checkLU(m);
   const sel = (r, d, s) => { const k = `${r}-${d}-${s}`, v = LU.slots[k], st = v ? statusOf(id, v) : 'ja';
     const cls = v && (dup.has(v) || cnt[v] > 2) ? 'bad' : v && st !== 'ja' ? 'warn' : '';
-    return `<div class="slot"><select data-slot="${k}" class="${cls}" aria-label="Runde ${r}, ${d}. double, spiller ${s}"><option value="">Vælg spiller</option>${ps.map(p => `<option value="${p.id}" ${v===p.id?'selected':''}>${mark[statusOf(id,p.id)]}${esc(p.name)}</option>`).join('')}</select></div>`; };
-  const yes = active().filter(p => statusOf(id, p.id) === 'ja');
+    return `<div class="slot"><select data-slot="${k}" class="${cls}" aria-label="Runde ${r}, ${d}. double, spiller ${s}"><option value="">Vælg spiller</option>${ps.map(p => `<option value="${p.id}" ${v===p.id?'selected':''}>${mark[statusOf(id,p.id)]}${listNo(p) ? listNo(p) + '. ' : ''}${esc(p.name)}</option>`).join('')}</select></div>`; };
+  const yes = active().filter(p => statusOf(id, p.id) === 'ja').sort(byList);
   return `<div class="wrap view">
     <a class="back" href="#/kamp/${id}">← ${esc(m.opponent)}</a>
     <section class="match-head"><div><div class="eyebrow">Holdopstilling · ${longDate(m.date)}</div><h1 class="h1" style="margin-top:14px">${esc(m.opponent)}</h1></div>
 </section>
     <div class="match-facts" style="display:block">
       <span class="eyebrow">Har meldt "kan spille" (${yes.length})${yes.length ? ' · tryk for at sætte på næste ledige plads' : ''}</span>
-      <div class="pool">${yes.length ? yes.map(p => `<button type="button" data-act="lu-add" data-p="${p.id}" class="chip ${cnt[p.id]===2?'full':cnt[p.id]>2?'over':''}" aria-label="Sæt ${esc(p.name)} på næste ledige plads">${mono(p)}${esc(p.name)} <span class="k">${cnt[p.id]||0}/2</span></button>`).join('') : '<span class="mute small">Ingen endnu. Du kan stadig vælge alle spillere i listerne.</span>'}</div>
+      <div class="pool">${yes.length ? yes.map(p => `<button type="button" data-act="lu-add" data-p="${p.id}" class="chip ${cnt[p.id]===2?'full':cnt[p.id]>2?'over':''}" aria-label="Sæt ${esc(p.name)} på næste ledige plads">${mono(p)}${listNo(p) ? listNo(p) + '. ' : ''}${esc(p.name)} <span class="k">${cnt[p.id]||0}/2</span></button>`).join('') : '<span class="mute small">Ingen endnu. Du kan stadig vælge alle spillere i listerne.</span>'}</div>
     </div>
     ${vSuggest(m)}
     <section class="section" id="lu-board" style="margin-top:48px">
@@ -621,7 +659,7 @@ const NAVI = (() => { const w = d => `<svg class="ni" viewBox="0 0 24 24" fill="
   }; })();
 function renderNav(h) {
   if (!D) { $('#nav').innerHTML = ''; return; }
-  const cur = h.startsWith('#/badminton') ? '#/badminton' : h.startsWith('#/kamp/') || h === '#/kampe' ? '#/kampe' : !h.startsWith('#/') || h === '#/' ? '#/traening' : h.startsWith('#/kamp/') ? '#/kampe' : h.startsWith('#/admin') ? '#/admin' : h.startsWith('#/traening') ? '#/traening' : h;
+  const cur = h.startsWith('#/badminton') ? '#/badminton' : h.startsWith('#/kamp/') || h.startsWith('#/kampe') ? '#/kampe' : !h.startsWith('#/') || h === '#/' ? '#/traening' : h.startsWith('#/kamp/') ? '#/kampe' : h.startsWith('#/admin') ? '#/admin' : h.startsWith('#/traening') ? '#/traening' : h;
   const items = hasPadel() ? [['#/traening','Træning','cal'],['#/kampe','Kampe','shield'],['#/oversigt','Overblik','grid']] : [];
   if (hasBad()) items.push(['#/badminton','Badminton','shuttle']);
   if (isAdmin()) items.push(['#/admin','Admin','sliders']);
@@ -651,7 +689,7 @@ function render(quiet) {
     else if (canMatches() && h === '#/admin/ny') html = vMatchForm(null);
     else if (canMatches() && (m = h.match(/^#\/admin\/kamp\/(\d+)$/))) html = vMatchForm(+m[1]);
     else if (isAdmin() && (m = h.match(/^#\/admin\/hold\/(\d+)$/))) html = vLineup(+m[1]);
-    else if (h === '#/kampe') html = vKampe();
+    else if (h === '#/kampe' || h === '#/kampe/liste') html = vKampe();
     else if (window.Training) { html = window.Training.view('#/traening'); title = 'Træning — De Blå Mænd'; }
     else html = '<div class="wrap"><div class="skel"></div><div class="skel"></div></div>';
   }
@@ -664,7 +702,7 @@ function render(quiet) {
 }
 
 /* ---------------- events ---------------- */
-window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/admin/hold/')) LU = null; render(); if (!(window.Training && window.Training.keepScroll)) window.scrollTo({top:0}); $('#app').focus({preventScroll:true}); });
+window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/admin/hold/')) LU = null; render(); if (!(window.Training && window.Training.keepScroll)) window.scrollTo({top:0}); $('#app').focus({preventScroll:true}); if (location.hash === '#/kampe/liste') { const b = $('#indskrevne'); if (b) b.scrollIntoView({block:'start'}); } });
 window.addEventListener('scroll', () => $('#head').classList.toggle('scrolled', scrollY > 8), {passive:true});
 
 async function handle(el, e) {
@@ -746,6 +784,8 @@ document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"][data-act]')) { e.preventDefault(); handle(e.target, e); }
 });
 document.addEventListener('change', e => {
+  const li = e.target.dataset.list;
+  if (li !== undefined) { saveList(+li, e.target.value ? +e.target.value : null); return; }
   const k = e.target.dataset.slot;
   if (k && LU) { LU.slots[k] = e.target.value ? +e.target.value : null; render(true); const s = document.querySelector(`[data-slot="${k}"]`); if (s) s.focus(); }
 });
