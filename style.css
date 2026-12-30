@@ -1019,6 +1019,7 @@ body.is-login{background:var(--ink)}
 .pt .gal-fig:before{background:radial-gradient(closest-side,rgba(6,10,40,.5),transparent)}
 .pt .gal-round{width:104px;height:104px}
 .pt .gal-round .mono{width:100%;height:100%;font-size:26px}
+.sport-badminton .pt .gal-round .mono{background:#fff;color:var(--court-deep)}
 .pt-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;padding:4px 10px;border-radius:var(--pill);font-size:20px;white-space:nowrap;transition:background .2s,color .2s}
 .pt.sel .pt-name{background:#fff;color:var(--blue)}
 .c2-win{align-self:center;min-width:128px}

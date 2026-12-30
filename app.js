@@ -39,7 +39,9 @@ const ini = n => { const w = String(n).trim().split(/\s+/); return (w[0][0] + (w
 const TONES = ['#0E1525','#2440E6','#1F7A52','#9A6A12','#A83440','#5B4BC4','#0F7490','#6B7180'];
 // Avatarer (Henriks tegninger): players.avatar peger på assets/av/<avatar>.jpg. Spillerne har 1-10,
 // gæster får g1-g10 første gang de spiller (sker i databasen). Uden avatar vises initialer.
-const avOf = p => p && (p.avatar || (D && D.players && (D.players.find(x => x.id === p.id) || {}).avatar)) || '';
+// Badminton har ingen spillerbilleder (Henriks ønske), kun initialer.
+const onBad = () => (!token && isFjer()) || !!D && ((location.hash || '').startsWith('#/badminton') || !hasPadel());
+const avOf = p => !onBad() && p && (p.avatar || (D && D.players && (D.players.find(x => x.id === p.id) || {}).avatar)) || '';
 const avImg = p => avOf(p) ? `<img src="assets/av/${esc(avOf(p))}.jpg?v=8" alt="" width="128" height="128" decoding="async">` : '';
 // Til admin: gæster uden avatar, fordi alle gæste-avatarer er brugt.
 const avNotice = () => isAdmin() && D && D.guests_no_av && D.guests_no_av.length ? `<div class="av-note" role="status"><b>Gæste-avatarerne er brugt op.</b> ${D.guests_no_av.map(esc).join(', ')} har ingen avatar endnu. Lav flere gæste-avatarer, så sætter Claude dem ind.</div>` : '';
@@ -160,6 +162,32 @@ function idleCheck() {
 }
 ['pointerdown', 'keydown', 'scroll'].forEach(ev => addEventListener(ev, touch, {passive: true}));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) idleCheck(); });
+
+/* ---------------- ny udgave ---------------- */
+// En åben fane kører videre på den gamle kode, og browseren gemmer filerne i 10 minutter. Når man vender tilbage
+// til siden, spørger vi derfor, om index.html har fået nyt ?v=, og genindlæser én gang. Aldrig midt i noget:
+// ikke mens man skriver, sætter hold eller kører en turnering.
+const verOf = s => (String(s).match(/app\.js\?v=([\w.-]+)/) || [])[1] || '';
+const VERSION = verOf((document.currentScript || {}).src);
+let newVer = '', verAt = 0;
+const busy = () => /^#\/admin|^#\/kampe\/liste|\/ny$|\/t\/\d+/.test(location.hash) || !!document.querySelector('#app input:focus, #app textarea:focus, #app select:focus')
+  || [...document.querySelectorAll('#app input:not([type=checkbox]):not([type=radio]), #app textarea')].some(i => i.value !== i.defaultValue);
+const applyVersion = () => {
+  if (!newVer || newVer === VERSION || document.hidden || busy() || sessionStorage.getItem('dbm-ver') === newVer) return;
+  sessionStorage.setItem('dbm-ver', newVer); location.reload();
+};
+async function checkVersion() {
+  if (!VERSION || document.hidden) return;
+  if (Date.now() - verAt > 60000) {
+    verAt = Date.now();
+    try { const r = await fetch('index.html', {cache: 'no-store'}); if (r.ok) newVer = verOf(await r.text()) || newVer; } catch (_) { verAt = 0; }
+  }
+  applyVersion();
+}
+document.addEventListener('visibilitychange', checkVersion);
+window.addEventListener('focus', checkVersion);
+window.addEventListener('hashchange', checkVersion);
+window.addEventListener('load', checkVersion);
 setInterval(idleCheck, 60e3);
 
 function toast(msg, err) {
@@ -706,7 +734,7 @@ function render(quiet) {
   }
   document.title = title;
   if (h === '#/profil' && token) refreshPush();
-  document.documentElement.classList.toggle('sport-badminton', (!token && isFjer()) || !!D && (h.startsWith('#/badminton') || !hasPadel()));
+  document.documentElement.classList.toggle('sport-badminton', onBad());
   { const bad = document.documentElement.classList.contains('sport-badminton'), br = document.querySelector('.brand'); if (br) { br.href = bad ? '#/badminton' : '#/traening'; br.setAttribute('aria-label', (bad ? 'Mandags Fjer' : 'De Blå Mænd') + ', forside'); } }
   renderNav(h);
   const galX = ($('.gal ul') || {}).scrollLeft || 0; // behold galleriets plads, når siden tegnes igen
