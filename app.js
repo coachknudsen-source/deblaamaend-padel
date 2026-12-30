@@ -198,6 +198,10 @@ function gamesOf(m, pid) {
 }
 
 /* ---------------- components ---------------- */
+// Spillergalleri: alle holdets padelspillere på én række øverst på Træning og Kampe.
+const gallery = () => `<section class="gal" aria-label="Spillerne"><ul>${active().map(p =>
+  `<li><span class="gal-pic" style="--c:${TONES[p.id % TONES.length]}" aria-hidden="true">${avImg(p) || esc(ini(p.name))}</span><span class="gal-name">${esc(p.name)}</span></li>`).join('')}</ul></section>`;
+
 const rsvp = (m, size='') => { const s = mine(m.id);
   return `<div class="rsvp ${size}" role="group" aria-label="Din tilmelding til ${esc(m.opponent)}">${['ja','maaske','nej'].map(k =>
     `<button type="button" class="${k}" aria-pressed="${s===k}" data-act="signup" data-m="${m.id}" data-s="${k}"><span class="pip"></span>${STATUS_SHORT[k]}</button>`).join('')}</div>`; };
@@ -281,6 +285,7 @@ function vKampe() {
   const myCount = D.matches.filter(m => inLineup(m, D.me.id)).length;
   const first = D.me.name.split(' ')[0];
   return `<div class="wrap view">
+    ${gallery()}
     <section class="hero">
       <div>
         <div class="eyebrow">Hej ${esc(first)}</div>
@@ -697,7 +702,9 @@ function render(quiet) {
   document.documentElement.classList.toggle('sport-badminton', (!token && isFjer()) || !!D && (h.startsWith('#/badminton') || !hasPadel()));
   { const bad = document.documentElement.classList.contains('sport-badminton'), br = document.querySelector('.brand'); if (br) { br.href = bad ? '#/badminton' : '#/traening'; br.setAttribute('aria-label', (bad ? 'Mandags Fjer' : 'De Blå Mænd') + ', forside'); } }
   renderNav(h);
+  const galX = ($('.gal ul') || {}).scrollLeft || 0; // behold galleriets plads, når siden tegnes igen
   $('#app').innerHTML = html;
+  if (galX && $('.gal ul')) $('.gal ul').scrollLeft = galX;
 }
 
 /* ---------------- events ---------------- */
@@ -838,7 +845,7 @@ document.addEventListener('input', e => {
 
 window.PADEL = {setData, notify, pushState, isIOS, isStandalone, 
   get D() { return D; }, get token() { return token; },
-  rpc, act, load, render, toast, esc, mono, avImg, avNotice, hasAv: p => !!avOf(p), person, plural, courtArt,
+  rpc, act, load, render, toast, esc, mono, avImg, gallery, avNotice, hasAv: p => !!avOf(p), person, plural, courtArt,
   dt, today, daysTo, relDay, longDate, MON, MONL, WD, WDL, TONES, ini, isAdmin, pl, active
 };
 idleCheck();

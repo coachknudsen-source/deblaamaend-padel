@@ -252,6 +252,7 @@ function vHome() {
       <div class="row-end"><div class="rsvp" role="group" aria-label="Din tilmelding">${signBtn(next, 'ja', mine)}${signBtn(next, 'nej', mine)}</div></div></div>`;
   };
   return `<div class="wrap view">
+    ${C.sport === 'padel' ? P.gallery() : ''}
     <section class="hero">
       <div><div class="eyebrow">${C.eyebrow}</div><h1 class="display" style="margin-top:18px">${C.title}</h1></div>
       <div class="hero-meta">${nextCard()}</div>
