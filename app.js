@@ -40,7 +40,7 @@ const TONES = ['#0E1525','#2440E6','#1F7A52','#9A6A12','#A83440','#5B4BC4','#0F7
 // Avatarer (Henriks tegninger): players.avatar peger på assets/av/<avatar>.jpg. Spillerne har 1-10,
 // gæster får g1-g10 første gang de spiller (sker i databasen). Uden avatar vises initialer.
 const avOf = p => p && (p.avatar || (D && D.players && (D.players.find(x => x.id === p.id) || {}).avatar)) || '';
-const avImg = p => avOf(p) ? `<img src="assets/av/${esc(avOf(p))}.jpg" alt="" width="128" height="128" decoding="async">` : '';
+const avImg = p => avOf(p) ? `<img src="assets/av/${esc(avOf(p))}.jpg?v=3" alt="" width="128" height="128" decoding="async">` : '';
 // Til admin: gæster uden avatar, fordi alle gæste-avatarer er brugt.
 const avNotice = () => isAdmin() && D && D.guests_no_av && D.guests_no_av.length ? `<div class="av-note" role="status"><b>Gæste-avatarerne er brugt op.</b> ${D.guests_no_av.map(esc).join(', ')} har ingen avatar endnu. Lav flere gæste-avatarer, så sætter Claude dem ind.</div>` : '';
 const mono = (p, cls='') => p ? (avOf(p) ? `<span class="mono av ${cls}" aria-hidden="true">${avImg(p)}</span>` : `<span class="mono ${cls}" style="--c:${TONES[p.id % TONES.length]}" aria-hidden="true">${esc(ini(p.name))}</span>`) : '';
@@ -198,9 +198,13 @@ function gamesOf(m, pid) {
 }
 
 /* ---------------- components ---------------- */
-// Spillergalleri: alle holdets padelspillere på én række øverst på Træning og Kampe.
-const gallery = () => `<section class="gal" aria-label="Spillerne"><ul>${active().map(p =>
-  `<li><span class="gal-pic" style="--c:${TONES[p.id % TONES.length]}" aria-hidden="true">${avImg(p) || esc(ini(p.name))}</span><span class="gal-name">${esc(p.name)}</span></li>`).join('')}</ul></section>`;
+// Spillergalleri: holdet i fuld figur på én række øverst på Træning og Kampe. Figurerne er klippet ud af Henriks
+// holdtegning (assets/fig/<avatar>.webp) og vises i samme målestok. [bredde, højde, kroppens venstre og højre kant],
+// i tegningens pixels; taleboblen må gerne rage ind over naboen. Rækkefølgen er som på tegningen.
+const FIG = [['2',316,868,2,313],['1',458,1022,2,441],['4',318,835,2,315],['5',499,1009,2,290],['6',412,846,2,409],['3',296,341,2,293],['7',269,1062,2,266],['8',284,862,2,281],['9',371,803,2,368],['10',333,864,2,330]];
+const gallery = () => { const ps = active(), ix = p => { const i = FIG.findIndex(f => f[0] === avOf(p)); return i < 0 ? 99 : i; };
+  return `<section class="gal" aria-label="Spillerne"><ul>${[...ps].sort((a, b) => ix(a) - ix(b)).map(p => { const f = FIG[ix(p)];
+    return `<li>${f ? `<span class="gal-fig" style="--w:${f[1]};--h:${f[2]};--l:${f[3]};--b:${f[4] - f[3]}"><img src="assets/fig/${f[0]}.webp?v=1" alt="" width="${f[1]}" height="${f[2]}"></span>` : `<span class="gal-fig gal-round">${mono(p, 'mono-xl')}</span>`}<span class="gal-name">${esc(p.name)}</span></li>`; }).join('')}</ul></section>`; };
 
 const rsvp = (m, size='') => { const s = mine(m.id);
   return `<div class="rsvp ${size}" role="group" aria-label="Din tilmelding til ${esc(m.opponent)}">${['ja','maaske','nej'].map(k =>

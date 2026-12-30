@@ -998,17 +998,18 @@ body.is-login{background:var(--ink)}
 @media (max-width:760px){.en-grid{grid-template-columns:1fr;gap:12px}}
 
 /* ---------- spillergalleri (øverst på Træning og Kampe) ---------- */
-.gal{padding-top:20px}
-.gal ul{list-style:none;margin:0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:14px}
-.gal li{min-width:0;text-align:center}
-.gal-pic{display:grid;place-items:center;aspect-ratio:1;border-radius:20px;overflow:hidden;background:#DCE6EF;color:var(--c);font-size:26px;font-weight:600;box-shadow:0 0 0 1px var(--line),0 8px 18px -12px rgba(14,21,37,.45)}
-.gal-pic img{width:100%;height:100%;object-fit:cover}
-.gal-name{display:block;margin-top:9px;font-size:14px;font-weight:500;line-height:1.2;letter-spacing:-.01em;color:var(--ink-2);overflow-wrap:anywhere}
-.gal+.hero{padding-top:clamp(32px,5vw,64px)}
-@media (max-width:900px){
+.gal{--u:.283px;padding-top:16px}
+.gal ul{list-style:none;margin:0;padding:0;display:flex;align-items:flex-end;justify-content:space-between}
+.gal li{flex:none;text-align:center}
+.gal-fig{position:relative;display:block;width:calc(var(--b)*var(--u));height:calc(var(--h)*var(--u));margin:0 auto}
+.gal-fig:before{content:"";position:absolute;left:2%;right:2%;bottom:-3px;height:14px;border-radius:50%;background:radial-gradient(closest-side,rgba(14,21,37,.26),transparent)}
+.gal-fig img{position:absolute;bottom:0;left:calc(var(--l)*var(--u)*-1);width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u));max-width:none}
+.gal-round{width:72px;height:72px}.gal-round:before{display:none}
+.gal-name{display:block;margin-top:10px;font-size:14px;font-weight:500;line-height:1.2;letter-spacing:-.01em;color:var(--ink-2);white-space:nowrap}
+.gal+.hero{padding-top:clamp(28px,5vw,64px)}
+@media (max-width:1119px){
   /* swipe sidelæns, helt ud til skærmens kanter */
-  .gal{padding-top:12px;margin-inline:calc(-1*clamp(20px,4vw,40px))}
-  .gal ul{grid-auto-columns:104px;gap:12px;padding:2px clamp(20px,4vw,40px) 14px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:clamp(20px,4vw,40px);scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .gal{--u:.25px;padding-top:8px;margin-inline:calc(-1*clamp(20px,4vw,40px))}
+  .gal ul{justify-content:flex-start;gap:16px;padding:0 clamp(20px,4vw,40px) 8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .gal ul::-webkit-scrollbar{display:none}
-  .gal li{scroll-snap-align:start}
 }
