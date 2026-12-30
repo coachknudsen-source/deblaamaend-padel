@@ -40,7 +40,7 @@ const TONES = ['#0E1525','#2440E6','#1F7A52','#9A6A12','#A83440','#5B4BC4','#0F7
 // Avatarer (Henriks tegninger): players.avatar peger på assets/av/<avatar>.jpg. Spillerne har 1-10,
 // gæster får g1-g10 første gang de spiller (sker i databasen). Uden avatar vises initialer.
 const avOf = p => p && (p.avatar || (D && D.players && (D.players.find(x => x.id === p.id) || {}).avatar)) || '';
-const avImg = p => avOf(p) ? `<img src="assets/av/${esc(avOf(p))}.jpg?v=6" alt="" width="128" height="128" decoding="async">` : '';
+const avImg = p => avOf(p) ? `<img src="assets/av/${esc(avOf(p))}.jpg?v=7" alt="" width="128" height="128" decoding="async">` : '';
 // Til admin: gæster uden avatar, fordi alle gæste-avatarer er brugt.
 const avNotice = () => isAdmin() && D && D.guests_no_av && D.guests_no_av.length ? `<div class="av-note" role="status"><b>Gæste-avatarerne er brugt op.</b> ${D.guests_no_av.map(esc).join(', ')} har ingen avatar endnu. Lav flere gæste-avatarer, så sætter Claude dem ind.</div>` : '';
 const mono = (p, cls='') => p ? (avOf(p) ? `<span class="mono av ${cls}" aria-hidden="true">${avImg(p)}</span>` : `<span class="mono ${cls}" style="--c:${TONES[p.id % TONES.length]}" aria-hidden="true">${esc(ini(p.name))}</span>`) : '';
@@ -201,11 +201,11 @@ function gamesOf(m, pid) {
 // Spillergalleri: holdet i fuld figur på én række øverst på Træning og Kampe. Figurerne er klippet ud af Henriks
 // holdtegning (assets/fig/<avatar>.webp) og vises i samme målestok. [bredde, højde, kroppens venstre og højre kant],
 // i tegningens pixels. Rækkefølgen er som på tegningen.
-const FIG = [['2',316,868,2,313],['1',351,864,2,348],['4',344,835,2,341],['5',307,861,2,304],['6',412,846,2,409],['3',296,341,2,293],['7',269,1062,2,266],['8',284,862,2,281],['9',371,803,2,368],['10',335,864,2,332]];
+const FIG = [['2',316,868,2,313],['1',351,864,2,348],['4',344,835,2,341],['5',307,861,2,304],['6',412,846,2,409],['3',296,341,2,293],['7',266,1252,2,263],['8',282,913,2,279],['9',371,803,2,368],['10',335,864,2,332]];
 // figur(p): spilleren i fuld figur, ellers det runde billede (gæster). Bruges i galleriet og på turneringens baner.
 const figOf = p => FIG.find(f => f[0] === avOf(p));
 const figur = p => { const f = figOf(p);
-  return f ? `<span class="gal-fig" style="--w:${f[1]};--h:${f[2]};--l:${f[3]};--b:${f[4] - f[3]}"><img src="assets/fig/${f[0]}.webp?v=4" alt="" width="${f[1]}" height="${f[2]}"></span>` : `<span class="gal-fig gal-round">${mono(p, 'mono-xl')}</span>`; };
+  return f ? `<span class="gal-fig" style="--w:${f[1]};--h:${f[2]};--l:${f[3]};--b:${f[4] - f[3]}"><img src="assets/fig/${f[0]}.webp?v=5" alt="" width="${f[1]}" height="${f[2]}"></span>` : `<span class="gal-fig gal-round">${mono(p, 'mono-xl')}</span>`; };
 const gallery = () => { const ps = active(), ix = p => { const f = figOf(p); return f ? FIG.indexOf(f) : 99; };
   return `<section class="gal" aria-label="Spillerne"><ul>${[...ps].sort((a, b) => ix(a) - ix(b)).map(p => `<li>${figur(p)}<span class="gal-name">${esc(p.name)}</span></li>`).join('')}</ul></section>`; };
 
